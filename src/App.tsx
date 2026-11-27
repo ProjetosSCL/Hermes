@@ -16,6 +16,8 @@ import { LeaderDashboard } from './components/LeaderDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { JsonViewerModal } from './components/JsonViewerModal';
 import { LoginScreen } from './components/LoginScreen';
+import { LoadingScreen } from './components/LoadingScreen';
+import { CustodyList } from './components/CustodyList';
 import { HermesPerformanceModule } from './components/performance/HermesPerformanceModule';
 
 import {
@@ -236,10 +238,10 @@ export default function App() {
     newStatus: MachineStatus,
     reason: MachineMovement['reason'],
     signatureUrl?: string
-  ) => {
-    if (!currentUser) return;
+  ): Promise<boolean> => {
+    if (!currentUser) return false;
     const targetMachine = machines.find((m) => m.id === machineId);
-    if (!targetMachine) return;
+    if (!targetMachine) return false;
 
     const idempotencyKey = api.newIdempotencyKey();
     try {
@@ -264,15 +266,16 @@ export default function App() {
           prev ? { ...prev, dailyGoal: { ...prev.dailyGoal, completed: prev.dailyGoal.completed + 1 } } : prev
         );
       }
+      return true;
     } catch (err) {
       console.error(err);
-      alert('Não foi possível registrar a transferência da máquina. Tente novamente.');
+      return false;
     }
   };
 
   // Complete SLA Ticket — idempotencyKey evita concluir o mesmo chamado 2x.
-  const handleCompleteSLATicket = async (ticketId: string) => {
-    if (!currentUser) return;
+  const handleCompleteSLATicket = async (ticketId: string): Promise<boolean> => {
+    if (!currentUser) return false;
     try {
       await api.completeSlaTicket(ticketId, api.newIdempotencyKey());
       setSlaTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status: 'CONCLUIDO' as const } : t)));
@@ -282,32 +285,35 @@ export default function App() {
       );
     } catch (err) {
       console.error(err);
-      alert('Não foi possível concluir o chamado. Tente novamente.');
+      return false;
     }
+    return true;
   };
 
   // Save Checklist
-  const handleSaveChecklist = async (record: ChecklistRecord) => {
+  const handleSaveChecklist = async (record: ChecklistRecord): Promise<boolean> => {
     try {
       await api.saveChecklist(record, api.newIdempotencyKey());
       setChecklists((prev) => [record, ...prev]);
+      return true;
     } catch (err) {
       console.error(err);
-      alert('Não foi possível salvar o checklist. Tente novamente.');
+      return false;
     }
   };
 
   // Save Fuel Log
-  const handleAddFuelLog = async (log: FuelLog) => {
+  const handleAddFuelLog = async (log: FuelLog): Promise<boolean> => {
     try {
       await api.addFuelLog(log, api.newIdempotencyKey());
       setFuelLogs((prev) => [log, ...prev]);
       setVehicles((prev) =>
         prev.map((v) => (v.plate === log.vehiclePlate ? { ...v, currentKm: log.currentKm, averageKmL: log.calculatedKmL } : v))
       );
+      return true;
     } catch (err) {
       console.error(err);
-      alert('Não foi possível registrar o abastecimento. Tente novamente.');
+      return false;
     }
   };
 
@@ -325,7 +331,7 @@ export default function App() {
 
   // Ainda não sabemos se há sessão salva — evita "piscar" a tela de login.
   if (!authChecked) {
-    return <div className="min-h-screen bg-slate-900" />;
+    return <div className="min-h-screen bg-[#070C07]" />;
   }
 
   if (!isAuthenticated) {
@@ -334,11 +340,14 @@ export default function App() {
 
   if (isDataLoading || !currentUser) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <p className="text-sm font-bold text-slate-500">
-          {loadError ?? 'Carregando seus dados...'}
-        </p>
-      </div>
+      <LoadingScreen
+        error={isDataLoading ? null : loadError}
+        onRetry={() => {
+          supabase.auth.getSession().then(({ data }) => {
+            if (data.session) loadAllData(data.session.user.id);
+          });
+        }}
+      />
     );
   }
 
@@ -380,54 +389,13 @@ export default function App() {
               onOpenChecklist={() => setIsChecklistOpen(true)}
             />
 
-            {/* Active Inventory with Agent */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    Terminais POS Sob Sua Custódia (Em Campo)
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Máquinas alocadas no seu veículo de atendimento.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setIsMachineListOpen(true)}
-                  className="text-xs font-bold text-emerald-700 hover:underline"
-                >
-                  Ver Todos ({machines.length})
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {machines
-                  .filter((m) => m.currentCustodyId === currentUser.id)
-                  .map((m) => (
-                    <div
-                      key={m.id}
-                      className="p-3.5 bg-slate-50 border border-slate-200 hover:border-emerald-500 rounded-xl transition-all flex flex-col justify-between gap-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200">
-                          {m.model}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-mono">{m.lote}</span>
-                      </div>
-                      <div className="text-sm font-extrabold text-slate-900 font-mono">NS: {m.serialNumber}</div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-                        <span>Bateria: {m.batteryLevel}%</span>
-                        <button
-                          onClick={() => setIsScannerOpen(true)}
-                          className="text-emerald-700 font-bold hover:underline"
-                        >
-                          Transferir
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
+            {/* Terminais sob custódia do agente */}
+            <CustodyList
+              machines={machines.filter((m) => m.currentCustodyId === currentUser.id)}
+              totalMachines={machines.length}
+              onSeeAll={() => setIsMachineListOpen(true)}
+              onTransfer={() => setIsScannerOpen(true)}
+            />
           </motion.div>
         ) : viewMode === 'LIDER' ? (
           /* Visão Líder de Franquia */
@@ -482,6 +450,8 @@ export default function App() {
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         machines={machines}
+        currentUser={currentUser}
+        agents={agentsList}
         onUpdateMachineCustody={handleUpdateMachineCustody}
       />
 
@@ -507,6 +477,7 @@ export default function App() {
         isOpen={isChecklistOpen}
         onClose={() => setIsChecklistOpen(false)}
         machines={machines}
+        currentUser={currentUser}
         onSaveChecklist={handleSaveChecklist}
       />
 
@@ -515,6 +486,7 @@ export default function App() {
         onClose={() => setIsFleetOpen(false)}
         vehicles={vehicles}
         fuelLogs={fuelLogs}
+        currentUser={currentUser}
         onAddFuelLog={handleAddFuelLog}
       />
 

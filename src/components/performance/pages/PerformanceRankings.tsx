@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Trophy, Award, Building2, Users, MessageCircle, Upload, Copy, Calendar, X, AlertTriangle, CheckCircle2, Shirt, Camera } from "lucide-react";
+import { Trophy, Award, Building2, Users, MessageCircle, Upload, Copy, Calendar, X, AlertTriangle, CheckCircle2, Shirt, Camera, Loader2, RefreshCw } from "lucide-react";
 import * as api from "../../../services/api";
 import { supabase } from "../../../services/supabaseClient";
 import { Franchise, UserAgent } from "../../../types";
@@ -94,6 +94,7 @@ const Posicao: React.FC<{ n: number }> = ({ n }) => (
 
 export const PerformanceRankings: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [franchises, setFranchises] = useState<Franchise[]>([]);
@@ -137,6 +138,8 @@ export const PerformanceRankings: React.FC = () => {
   // ---- carga inicial
   useEffect(() => {
     let cancelado = false;
+    setLoading(true);
+    setErro(null);
     (async () => {
       try {
         let admin = false;
@@ -183,7 +186,7 @@ export const PerformanceRankings: React.FC = () => {
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [tentativa]);
 
   // ---- produção diária: busca cada mês necessário uma vez
   const garantirMes = (chave: string) => {
@@ -213,6 +216,13 @@ export const PerformanceRankings: React.FC = () => {
     setImpErro(null);
     setImpParsed(null);
   };
+  useEffect(() => {
+    if (!showImport) return;
+    const h = (e: KeyboardEvent) => e.key === "Escape" && fecharImportacao();
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showImport]);
   const aoEscolherArquivo = async (file: File) => {
     setImpErro(null);
     setImpParsed(null);
@@ -283,8 +293,22 @@ export const PerformanceRankings: React.FC = () => {
     }
   };
 
-  if (loading) return <p className="text-xs text-slate-500">Carregando rankings...</p>;
-  if (erro) return <p className="text-xs text-red-600">{erro}</p>;
+  if (loading)
+    return (
+      <p role="status" className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-sm font-medium text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        Carregando rankings…
+      </p>
+    );
+  if (erro)
+    return (
+      <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
+        <p className="text-sm text-red-700">{erro}</p>
+        <button type="button" onClick={() => setTentativa((n) => n + 1)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-600 px-6 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Tentar de novo
+        </button>
+      </div>
+    );
 
   // ---------------------------------------------------------------- dados comuns
   const franquiasOrdenadas = [...franchises].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -438,12 +462,12 @@ export const PerformanceRankings: React.FC = () => {
 
   const seletorPeriodo = (
     <div className="flex items-center gap-2">
-      <select aria-label="Mês" value={mes} onChange={(e) => setMes(Number(e.target.value))} className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white">
+      <select aria-label="Mês" value={mes} onChange={(e) => setMes(Number(e.target.value))} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-base font-bold sm:text-sm">
         {MESES.map((m, i) => (
           <option key={m} value={i + 1}>{m}</option>
         ))}
       </select>
-      <select aria-label="Ano" value={ano} onChange={(e) => setAno(Number(e.target.value))} className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white">
+      <select aria-label="Ano" value={ano} onChange={(e) => setAno(Number(e.target.value))} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-base font-bold sm:text-sm">
         {years.map((y) => (
           <option key={y} value={y}>{y}</option>
         ))}
@@ -454,8 +478,11 @@ export const PerformanceRankings: React.FC = () => {
   const subTab = (id: Tab, label: string) => (
     <button
       key={id}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`px-3.5 py-2 rounded-xl text-[11px] font-extrabold transition-all ${tab === id ? "bg-emerald-500 text-white shadow" : "text-slate-300 hover:bg-white/10"}`}
+      className={`min-h-[44px] flex-shrink-0 rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${tab === id ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
     >
       {label}
     </button>
@@ -467,29 +494,29 @@ export const PerformanceRankings: React.FC = () => {
         <div className={`fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg ${toast.type === "ok" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>{toast.text}</div>
       )}
 
-      {/* Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      {/* Título e abas */}
+      <div className="space-y-4">
         <div className="max-w-2xl">
-          <p className="text-[11px] font-extrabold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
-            <Trophy className="w-3.5 h-3.5" /> Hermes Performance • Rankings integrados
+          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" /> HERMES Performance · Rankings
           </p>
-          <h2 className="text-2xl font-black text-white mt-1.5">Rankings de Alta Performance</h2>
-          <p className="text-xs text-slate-400 mt-1.5">
-            Classificação oficial com dados cadastrais sincronizados (fotos, contatos WhatsApp e kits de uniforme de cada Green Angel).
-          </p>
+          <h2 className="text-2xl tracking-tight text-slate-900 sm:text-3xl">Rankings de alta performance</h2>
+          <p className="mt-1.5 text-sm text-slate-500">Classificação oficial com fotos, contatos de WhatsApp e kits de uniforme de cada Green Angel.</p>
         </div>
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-1 flex flex-wrap gap-1">
-          {subTab("X1", "X1 SCL")}
-          {subTab("ANGELS", "Angels (OS)")}
-          {subTab("FRANQUIAS", "Franquias")}
-          {subTab("CAMISA10", "Camisa 10")}
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div role="tablist" aria-label="Tipo de ranking" className="inline-flex min-w-max gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+            {subTab("X1", "X1 SCL")}
+            {subTab("ANGELS", "Angels (OS)")}
+            {subTab("FRANQUIAS", "Franquias")}
+            {subTab("CAMISA10", "Camisa 10")}
+          </div>
         </div>
       </div>
 
       {/* ------------------------------------------------------------ X1 SCL */}
       {tab === "X1" && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <p className="text-sm font-black text-slate-900 flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-500" /> X1 SCL — disputa do dia
@@ -497,18 +524,18 @@ export const PerformanceRankings: React.FC = () => {
               <p className="text-[11px] text-slate-500">Quem fez mais OS no dia: franquias e Angels, a partir do relatório diário do Workfinity.</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <label className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50">
+              <label className="flex min-h-[44px] items-center gap-2 border border-slate-200 rounded-xl px-3 bg-slate-50">
                 <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-[10px] font-extrabold text-slate-500 uppercase">Data</span>
+                <span className="text-[11px] font-extrabold text-slate-500 uppercase">Data</span>
                 <input aria-label="Data do X1" type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="text-xs font-bold bg-transparent outline-none" />
               </label>
               {isAdmin && (
-                <button onClick={() => setShowImport(true)} className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-extrabold">
+                <button onClick={() => setShowImport(true)} className="flex items-center gap-1.5 min-h-[44px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-extrabold">
                   <Upload className="w-3.5 h-3.5" /> Importar Workfinity Diário
                 </button>
               )}
               {rowsMes !== null && totalDia > 0 && (
-                <button onClick={() => setShowPrints(true)} className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-extrabold">
+                <button onClick={() => setShowPrints(true)} className="flex items-center gap-1.5 min-h-[44px] px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-extrabold">
                   <Camera className="w-3.5 h-3.5" /> Gerar prints
                 </button>
               )}
@@ -517,7 +544,7 @@ export const PerformanceRankings: React.FC = () => {
 
           {rowsMes !== null && (qtdBaixadasDia + qtdCanceladasDia + qtdTratamentoDia) > 0 && (
             <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex items-center gap-x-5 gap-y-2 flex-wrap">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Contar no X1:</span>
+              <span className="text-[11px] font-extrabold text-slate-500 uppercase">Contar no X1:</span>
               {(
                 [
                   ["baixadas", "Baixadas", qtdBaixadasDia, "Contar OS baixadas"],
@@ -525,15 +552,17 @@ export const PerformanceRankings: React.FC = () => {
                   ["emTratamento", "Em tratamento", qtdTratamentoDia, "Contar OS em tratamento"],
                 ] as const
               ).map(([k, rotulo, qtd, aria]) => (
-                <label key={k} className="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
-                  <input type="checkbox" aria-label={aria} checked={contar[k]} onChange={() => alternarStatus(k)} />
+                <label key={k} className="flex min-h-[44px] items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" className="h-4 w-4 accent-emerald-600" aria-label={aria} checked={contar[k]} onChange={() => alternarStatus(k)} />
                   {rotulo} <span className="font-mono text-[11px] text-slate-400">({inteiro(qtd)})</span>
                 </label>
               ))}
             </div>
           )}
 
-          {rowsMes === null && <p className="text-xs text-slate-500">Carregando produção do dia...</p>}
+          {rowsMes === null && (
+            <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Carregando produção do dia…</p>
+          )}
 
           {rowsMes !== null && totalDia === 0 && (
             <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center">
@@ -552,20 +581,20 @@ export const PerformanceRankings: React.FC = () => {
 
           {rowsMes !== null && totalDia > 0 && (
             <>
-              <div className="bg-slate-900 rounded-2xl px-4 py-2.5 flex items-center justify-between flex-wrap gap-2">
-                <p className="text-[11px] text-slate-300 flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <b className="text-white">Filtro de Atendimento Ativo:</b> exibindo {soBaixadas ? "apenas " : ""}chamados {descStatus} com Data de Atendimento em{" "}
-                  <b className="text-emerald-300">{rotuloDia(day)}</b>.
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex items-center justify-between flex-wrap gap-2">
+                <p className="text-xs text-slate-600 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+                  <b className="text-slate-900">Filtro de atendimento ativo:</b> exibindo {soBaixadas ? "apenas " : ""}chamados {descStatus} com Data de Atendimento em{" "}
+                  <b className="text-emerald-800">{rotuloDia(day)}</b>.
                 </p>
-                <span className="text-[11px] font-extrabold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 rounded-full">
+                <span className="text-xs font-extrabold text-emerald-800 border border-emerald-300 bg-white px-3 py-1 rounded-full">
                   {soBaixadas ? "Total atendido na data" : `Total na data (${descStatus})`}: {inteiro(totalDia)} OS
                 </span>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full uppercase">
+                <div className="rounded-3xl border border-amber-200 bg-amber-50/60 p-5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full uppercase">
                     <Trophy className="w-3 h-3" /> Franquia campeã do dia ({rotuloDia(day)})
                   </span>
                   {campeaFr && (
@@ -579,20 +608,20 @@ export const PerformanceRankings: React.FC = () => {
                       </div>
                       <div className="mt-4 pt-3 border-t border-amber-100 grid grid-cols-2 gap-3">
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500">OS atendidas na data</p>
-                          <p className="text-2xl font-black text-amber-900">{campeaFr.os} OS</p>
+                          <p className="text-[11px] font-bold text-slate-500">OS atendidas na data</p>
+                          <p className="text-xl sm:text-2xl font-black text-amber-900">{campeaFr.os} OS</p>
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500">Acumulado no mês</p>
-                          <p className="text-2xl font-black text-slate-900">{inteiro(campeaFr.acum)} OS</p>
+                          <p className="text-[11px] font-bold text-slate-500">Acumulado no mês</p>
+                          <p className="text-xl sm:text-2xl font-black text-slate-900">{inteiro(campeaFr.acum)} OS</p>
                         </div>
                       </div>
                     </>
                   )}
                 </div>
 
-                <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full uppercase">
+                <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 p-5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-full uppercase">
                     <Award className="w-3 h-3" /> Angel campeão de produção ({rotuloDia(day)})
                   </span>
                   {campeao ? (
@@ -606,16 +635,16 @@ export const PerformanceRankings: React.FC = () => {
                       </div>
                       <div className="mt-4 pt-3 border-t border-emerald-100 grid grid-cols-3 gap-3">
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500">OS na data</p>
-                          <p className="text-2xl font-black text-slate-900">{campeao.os} OS</p>
+                          <p className="text-[11px] font-bold text-slate-500">OS na data</p>
+                          <p className="text-xl sm:text-2xl font-black text-slate-900">{campeao.os} OS</p>
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500">Média real</p>
-                          <p className="text-2xl font-black text-emerald-700">{campeao.media !== null ? `${dec(campeao.media, 1)} OS/d` : "—"}</p>
+                          <p className="text-[11px] font-bold text-slate-500">Média real</p>
+                          <p className="text-xl sm:text-2xl font-black text-emerald-700">{campeao.media !== null ? `${dec(campeao.media, 1)} OS/d` : "—"}</p>
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500">x Média</p>
-                          <p className="text-2xl font-black text-emerald-700">{xMedia === null ? "—" : `${xMedia >= 0 ? "+" : ""}${Math.round(xMedia)}%`}</p>
+                          <p className="text-[11px] font-bold text-slate-500">x Média</p>
+                          <p className="text-xl sm:text-2xl font-black text-emerald-700">{xMedia === null ? "—" : `${xMedia >= 0 ? "+" : ""}${Math.round(xMedia)}%`}</p>
                         </div>
                       </div>
                     </>
@@ -632,7 +661,7 @@ export const PerformanceRankings: React.FC = () => {
                       <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-500" /> Ranking das Franquias ({rotuloDia(day)})</p>
                       <p className="text-[11px] text-slate-500">Classificação baseada nos atendimentos realizados na data informada</p>
                     </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">{frRank.length} Franquias</span>
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">{frRank.length} Franquias</span>
                   </div>
                   <div className="space-y-2">
                     {frRank.map((x, i) => (
@@ -645,11 +674,11 @@ export const PerformanceRankings: React.FC = () => {
                           <FranchiseAvatar name={x.f.name} url={photos[x.f.id]} size={28} />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-extrabold text-slate-900">Franquia {x.f.name}</p>
-                            <p className="text-[10px] text-slate-500">{x.f.name}/{ufDe(x.f.cityRegion)}</p>
+                            <p className="text-[11px] text-slate-500">{x.f.name}/{ufDe(x.f.cityRegion)}</p>
                           </div>
                           <div className="text-right">
                             <p className="text-sm font-black text-amber-800">{x.os} OS do Dia</p>
-                            <p className="text-[10px] text-slate-500">({inteiro(x.acum)} OS no mês)</p>
+                            <p className="text-[11px] text-slate-500">({inteiro(x.acum)} OS no mês)</p>
                           </div>
                         </div>
                         <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -666,10 +695,10 @@ export const PerformanceRankings: React.FC = () => {
                       <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Users className="w-4 h-4 text-emerald-600" /> Ranking dos Angels ({rotuloDia(day)})</p>
                       <p className="text-[11px] text-slate-500">Atendimentos concluídos na data e média diária real</p>
                     </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap">{angelRank.length} {todosTecnicos ? "técnicos" : "Angels"} ativos</span>
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap">{angelRank.length} {todosTecnicos ? "técnicos" : "Angels"} ativos</span>
                   </div>
-                  <label className="flex items-center gap-2 text-[11px] text-slate-600 mb-3">
-                    <input type="checkbox" checked={todosTecnicos} onChange={(e) => setTodosTecnicos(e.target.checked)} />
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-600 mb-1">
+                    <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={todosTecnicos} onChange={(e) => setTodosTecnicos(e.target.checked)} />
                     Mostrar também agentes externos e coordenadores
                   </label>
                   <div className="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
@@ -682,21 +711,17 @@ export const PerformanceRankings: React.FC = () => {
                         <PersonAvatar name={x.a.name} url={x.a.avatarUrl} size={36} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm">{nomeAngel(x.a)}</p>
-                          <p className="text-[10px] text-slate-500 truncate">{x.a.franchiseName} • {x.a.jobTitle || "—"}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{x.a.franchiseName} • {x.a.jobTitle || "—"}</p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase">Atendidos no dia</p>
-                          <p className="text-sm font-black text-slate-900">{x.os} OS</p>
-                        </div>
-                        <div className="text-right w-20">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase">Média real</p>
-                          <p className="text-sm font-black text-emerald-700">{x.media !== null ? `${dec(x.media, 1)} OS/d` : "—"}</p>
+                        <div className="flex-shrink-0 text-right">
+                          <p className="text-sm font-black tabular-nums text-slate-900">{x.os} OS</p>
+                          <p className="text-[11px] font-bold tabular-nums text-emerald-700">{x.media !== null ? `média ${dec(x.media, 1)}/dia` : "—"}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                   {osForaDoCadastro > 0 && (
-                    <p className="text-[10px] text-slate-500 mt-3">
+                    <p className="text-[11px] text-slate-500 mt-3">
                       {osForaDoCadastro} OS do dia são de técnicos fora do cadastro ou sem técnico: contam para a franquia, mas não aparecem neste ranking.
                     </p>
                   )}
@@ -709,7 +734,7 @@ export const PerformanceRankings: React.FC = () => {
                     <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><MessageCircle className="w-4 h-4 text-emerald-600" /> Comunicado para o grupo de WhatsApp</p>
                     <p className="text-[11px] text-slate-500">Texto pronto com o resultado do dia. Copie e cole no grupo.</p>
                   </div>
-                  <button onClick={() => copiar(comunicado)} className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-extrabold">
+                  <button onClick={() => copiar(comunicado)} className="flex items-center gap-1.5 min-h-[44px] px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-extrabold">
                     <Copy className="w-3.5 h-3.5" /> Copiar comunicado
                   </button>
                 </div>
@@ -727,12 +752,14 @@ export const PerformanceRankings: React.FC = () => {
             <p className="text-xs text-slate-500">Ranking de {periodoLabel}. O volume usa o total oficial do mês quando já foi lançado; senão, a soma dos relatórios diários importados.</p>
             {seletorPeriodo}
           </div>
-          {rowsPeriodo === null && <p className="text-xs text-slate-500">Carregando...</p>}
+          {rowsPeriodo === null && (
+            <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Carregando…</p>
+          )}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="bg-white border border-slate-200 rounded-3xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Award className="w-4 h-4 text-emerald-600" /> Líderes em Volume Total de OS (Mês)</p>
-                <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Fotos & WhatsApp</span>
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Fotos & WhatsApp</span>
               </div>
               {porVolume.length === 0 && <p className="text-xs text-slate-400 py-6 text-center">Sem OS em {periodoLabel}.</p>}
               <div className="space-y-2">
@@ -742,14 +769,14 @@ export const PerformanceRankings: React.FC = () => {
                     <PersonAvatar name={x.a.name} url={x.a.avatarUrl} size={40} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm">{nomeAngel(x.a)}</p>
-                      <p className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                      <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
                         {x.a.franchiseName}
                         {kitDe(x.a.id) && <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5 font-bold"><Shirt className="w-2.5 h-2.5" /> Kit: {kitDe(x.a.id)}</span>}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="text-base font-black text-slate-900">{inteiro(x.total)} OS</p>
-                      <p className="text-[10px] font-bold text-emerald-700">{x.media !== null ? `${dec(x.media, 2)} OS/dia real` : x.oficial ? "total oficial" : ""}</p>
+                      <p className="text-[11px] font-bold text-emerald-700">{x.media !== null ? `${dec(x.media, 2)} OS/dia real` : x.oficial ? "total oficial" : ""}</p>
                     </div>
                   </div>
                 ))}
@@ -759,7 +786,7 @@ export const PerformanceRankings: React.FC = () => {
             <div className="bg-white border border-slate-200 rounded-3xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Trophy className="w-4 h-4 text-emerald-600" /> Líderes em Média Diária Real (OS/dia trabalhado)</p>
-                <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Efetividade</span>
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Efetividade</span>
               </div>
               {porMedia.length === 0 && <p className="text-xs text-slate-400 py-6 text-center">Sem relatórios diários importados em {periodoLabel}.</p>}
               <div className="space-y-2">
@@ -769,11 +796,11 @@ export const PerformanceRankings: React.FC = () => {
                     <PersonAvatar name={x.a.name} url={x.a.avatarUrl} size={40} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm">{nomeAngel(x.a)}</p>
-                      <p className="text-[10px] text-slate-500">{x.dias} dias trabalhados • {x.a.franchiseName}</p>
+                      <p className="text-[11px] text-slate-500">{x.dias} dias trabalhados • {x.a.franchiseName}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-base font-black text-emerald-700">{dec(x.media as number, 2)} OS/dia</p>
-                      <p className="text-[10px] text-slate-500">{inteiro(x.total)} OS total</p>
+                      <p className="text-[11px] text-slate-500">{inteiro(x.total)} OS total</p>
                     </div>
                   </div>
                 ))}
@@ -795,7 +822,7 @@ export const PerformanceRankings: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-[10px] font-extrabold text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                  <tr className="text-left text-[11px] font-extrabold text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
                     <th className="py-2.5 px-3">Posição</th>
                     <th className="py-2.5 px-3">Franquia</th>
                     <th className="py-2.5 px-3">Cidade</th>
@@ -819,10 +846,10 @@ export const PerformanceRankings: React.FC = () => {
                         <td className="py-3 px-3 text-slate-500">{x.f.name}/{ufDe(x.f.cityRegion)}</td>
                         <td className="py-3 px-3 font-mono font-bold text-slate-900">
                           {x.total > 0 ? `${inteiro(x.total)} OS` : "—"}
-                          {x.total > 0 && !x.oficial && <span className="ml-1 text-[9px] font-bold text-slate-400">(importado)</span>}
+                          {x.total > 0 && !x.oficial && <span className="ml-1 text-[10px] font-bold text-slate-400">(importado)</span>}
                         </td>
                         <td className="py-3 px-3">
-                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${c.cls}`}>{c.texto}</span>
+                          <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${c.cls}`}>{c.texto}</span>
                         </td>
                         {isAdmin && (
                           <td className="py-3 px-3 font-mono font-bold text-emerald-700">
@@ -854,7 +881,7 @@ export const PerformanceRankings: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-[10px] font-extrabold text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                  <tr className="text-left text-[11px] font-extrabold text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
                     <th className="py-2.5 px-3">Posição</th>
                     <th className="py-2.5 px-3">Angel comercial</th>
                     <th className="py-2.5 px-3">Franquia</th>
@@ -889,7 +916,7 @@ export const PerformanceRankings: React.FC = () => {
 
       {/* ------------------------------------------------------------ Importação */}
       {showImport && (
-        <div className="fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-label="Importar relatório do Workfinity">
+        <div className="fixed inset-0 z-40 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Importar relatório do Workfinity">
           <div className="bg-white rounded-3xl w-full max-w-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -898,10 +925,10 @@ export const PerformanceRankings: React.FC = () => {
                   O arquivo é lido só no seu computador. Nenhum dado de cliente é enviado: o sistema guarda apenas o total de OS por técnico e por dia.
                 </p>
               </div>
-              <button aria-label="Fechar" onClick={fecharImportacao} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X className="w-4 h-4" /></button>
+              <button aria-label="Fechar" onClick={fecharImportacao} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"><X className="w-4 h-4" /></button>
             </div>
             <label className="block">
-              <span className="block text-[10px] font-bold text-slate-500 mb-1">Relatório do Workfinity (.csv)</span>
+              <span className="block text-[11px] font-bold text-slate-500 mb-1">Relatório do Workfinity (.csv)</span>
               <input aria-label="Arquivo do Workfinity" type="file" accept=".csv,text/csv" onChange={(e) => e.target.files && e.target.files[0] && aoEscolherArquivo(e.target.files[0])} className="block w-full text-xs" />
             </label>
             {impErro && (
@@ -910,10 +937,10 @@ export const PerformanceRankings: React.FC = () => {
             {impParsed && (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><p className="text-[10px] font-bold text-emerald-700">OS baixadas (contadas)</p><p className="text-xl font-black text-emerald-800">{inteiro(impParsed.summary.done)}</p></div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[10px] font-bold text-slate-500">Canceladas</p><p className="text-xl font-black text-slate-700">{inteiro(impParsed.summary.cancelled)}</p></div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[10px] font-bold text-slate-500">Em tratamento</p><p className="text-xl font-black text-slate-700">{inteiro(impParsed.summary.pending)}</p></div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[10px] font-bold text-slate-500">Dia(s) do arquivo</p><p className="text-sm font-black text-slate-700">{impParsed.summary.days.map(rotuloDia).join(", ")}</p></div>
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><p className="text-[11px] font-bold text-emerald-700">OS baixadas (contadas)</p><p className="text-xl font-black text-emerald-800">{inteiro(impParsed.summary.done)}</p></div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[11px] font-bold text-slate-500">Canceladas</p><p className="text-xl font-black text-slate-700">{inteiro(impParsed.summary.cancelled)}</p></div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[11px] font-bold text-slate-500">Em tratamento</p><p className="text-xl font-black text-slate-700">{inteiro(impParsed.summary.pending)}</p></div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3"><p className="text-[11px] font-bold text-slate-500">Dia(s) do arquivo</p><p className="text-sm font-black text-slate-700">{impParsed.summary.days.map(rotuloDia).join(", ")}</p></div>
                 </div>
                 <div>
                   <p className="text-[11px] font-extrabold text-slate-700 mb-1">Baixadas por franquia ({impNome})</p>
@@ -937,8 +964,8 @@ export const PerformanceRankings: React.FC = () => {
                 {impParsed.summary.semData > 0 && <p className="text-[11px] text-slate-500">{impParsed.summary.semData} linhas sem data de atendimento foram ignoradas.</p>}
                 <p className="text-[11px] text-slate-500">Importar de novo o mesmo dia substitui os números desse dia (não duplica).</p>
                 <div className="flex justify-end gap-2">
-                  <button onClick={fecharImportacao} className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-extrabold text-slate-700">Cancelar</button>
-                  <button onClick={gravarImportacao} disabled={importando} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-extrabold">
+                  <button onClick={fecharImportacao} className="min-h-[44px] px-5 border border-slate-200 hover:bg-slate-50 rounded-full text-xs font-extrabold text-slate-700">Cancelar</button>
+                  <button onClick={gravarImportacao} disabled={importando} className="min-h-[44px] px-5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-full text-xs font-extrabold">
                     {importando ? "Gravando..." : "Gravar no sistema"}
                   </button>
                 </div>

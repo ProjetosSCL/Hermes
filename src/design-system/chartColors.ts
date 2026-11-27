@@ -4,7 +4,25 @@ const stone =
   typeof document !== "undefined" &&
   document.documentElement.getAttribute("data-theme") === "stone";
 
-export const chartColors = stone
+const noite = stone && document.documentElement.getAttribute("data-mode") === "noite";
+
+const vidro = stone && document.documentElement.getAttribute("data-mode") === "vidro";
+
+export const chartColors = vidro
+  ? {
+      // Modo Vidro: verde da marca + um tom quente de contraste, sobre cartões translúcidos
+      palette: ["#00A800", "#F2704D", "#6C8AA8", "#8E9A5B", "#C79A3B", "#A06CC4"],
+      neutral: "#C5CDC8",
+      meta: "#2B302D",
+    }
+  : noite
+  ? {
+      // Modo Noite: cores mais vivas para destacar no fundo escuro
+      palette: ["#00D700", "#4C9BFF", "#FFA03A", "#B58CFF", "#FF5C9A", "#2FD1B0"],
+      neutral: "#2D3B31",
+      meta: "#00D700",
+    }
+  : stone
   ? {
       palette: ["#00A800", "#235096", "#FF8232", "#9766FF", "#CD3773", "#008267"],
       neutral: "#C8D2C8",

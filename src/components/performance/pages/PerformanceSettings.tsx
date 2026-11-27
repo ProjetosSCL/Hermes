@@ -1,146 +1,266 @@
-import React, { useState } from "react";
-import { Sliders, Save, CheckCircle2, ShieldCheck, Database, FileSpreadsheet, Lock } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Sliders, Save, CheckCircle2, ShieldCheck, Database, Loader2, RefreshCw, AlertTriangle, Lock } from "lucide-react";
+import * as api from "../../../services/api";
+import { supabase } from "../../../services/supabaseClient";
+
+/**
+ * Parâmetros globais: metas padrão de TMA/Ciclo, dedução do pool de bônus e valor do Camisa 10.
+ * Os valores vêm do banco (compensation_settings) e valem para Indicadores, Rankings e Remuneração.
+ * Só Admin altera. Os demais campos das regras (percentuais por indicador, "menor é melhor")
+ * são preservados como estão e continuam sendo editados em Remuneração Variável.
+ */
+
+type Campo = "tmaStone" | "tmaTon" | "ciclo" | "deducao" | "camisa10";
+type Valores = Record<Campo, string>;
+
+const fmt = (n: number) => String(n).replace(".", ",");
+const paraValores = (s: api.CompensationSettings): Valores => ({
+  tmaStone: fmt(s.tmaStoneTarget),
+  tmaTon: fmt(s.tmaTonTarget),
+  ciclo: fmt(s.cicloTarget),
+  deducao: fmt(s.rebateDeductionPct),
+  camisa10: fmt(s.camisa10BonusAmount),
+});
+const num = (t: string): number | null => {
+  const v = parseFloat(t.trim().replace(",", "."));
+  return Number.isFinite(v) && v >= 0 ? v : null;
+};
+
+const Campo: React.FC<{
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  disabled: boolean;
+  sufixo?: string;
+  prefixo?: string;
+  ajuda?: string;
+  invalido?: boolean;
+}> = ({ id, label, value, onChange, disabled, sufixo, prefixo, ajuda, invalido }) => (
+  <div>
+    <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-slate-800">
+      {label}
+    </label>
+    <div className="relative">
+      {prefixo && <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{prefixo}</span>}
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        value={value}
+        disabled={disabled}
+        aria-invalid={invalido || undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={`h-12 w-full rounded-xl border bg-slate-50 font-mono text-base font-bold tabular-nums text-slate-900 transition-[border-color,box-shadow] focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60 ${prefixo ? "pl-11" : "pl-4"} ${sufixo ? "pr-12" : "pr-4"} ${invalido ? "border-red-400" : "border-slate-200"}`}
+      />
+      {sufixo && <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{sufixo}</span>}
+    </div>
+    {ajuda && <p className="mt-1.5 text-xs text-slate-500">{ajuda}</p>}
+  </div>
+);
 
 export const PerformanceSettings: React.FC = () => {
-  const [bonusPoolDeduction, setBonusPoolDeduction] = useState<number>(10);
-  const [camisa10BonusValue, setCamisa10BonusValue] = useState<number>(30.0);
-  const [defaultTMAStone, setDefaultTMAStone] = useState<number>(0.90);
-  const [defaultTMATon, setDefaultTMATon] = useState<number>(2.50);
-  const [defaultCiclo, setDefaultCiclo] = useState<number>(0.90);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [base, setBase] = useState<api.CompensationSettings | null>(null);
+  const [v, setV] = useState<Valores | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "err"; texto: string } | null>(null);
 
-  const handleSaveSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+  useEffect(() => {
+    let cancelado = false;
+    setLoading(true);
+    setErro(null);
+    (async () => {
+      try {
+        let admin = false;
+        const { data } = await supabase.auth.getUser();
+        if (data.user) {
+          try {
+            admin = (await api.fetchMyProfile(data.user.id)).role === "ADMIN";
+          } catch {
+            admin = false;
+          }
+        }
+        const s = await api.fetchCompensationSettings();
+        if (cancelado) return;
+        setIsAdmin(admin);
+        setBase(s);
+        setV(paraValores(s));
+      } catch (e) {
+        console.error(e);
+        if (!cancelado) setErro("Não foi possível carregar os parâmetros.");
+      } finally {
+        if (!cancelado) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [tentativa]);
+
+  if (loading)
+    return (
+      <p role="status" className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-sm font-medium text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        Carregando parâmetros…
+      </p>
+    );
+  if (erro || !base || !v)
+    return (
+      <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
+        <p className="text-sm text-red-700">{erro ?? "Não foi possível carregar os parâmetros."}</p>
+        <button
+          type="button"
+          onClick={() => setTentativa((n) => n + 1)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-600 px-6 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Tentar de novo
+        </button>
+      </div>
+    );
+
+  const original = paraValores(base);
+  const mudou = (Object.keys(v) as Campo[]).some((k) => v[k] !== original[k]);
+  const nums = { tmaStone: num(v.tmaStone), tmaTon: num(v.tmaTon), ciclo: num(v.ciclo), deducao: num(v.deducao), camisa10: num(v.camisa10) };
+  const invalido = (k: Campo) => nums[k] === null || (k === "deducao" && (nums[k] as number) > 100);
+  const temErro = (Object.keys(v) as Campo[]).some(invalido);
+  const set = (k: Campo) => (t: string) => {
+    setAviso(null);
+    setV({ ...v, [k]: t });
   };
+  const sinal = (menorMelhor: boolean) => (menorMelhor ? "≤" : "≥");
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || temErro || !mudou) return;
+    setSalvando(true);
+    setAviso(null);
+    try {
+      const novo: api.CompensationSettings = {
+        ...base,
+        tmaStoneTarget: nums.tmaStone as number,
+        tmaTonTarget: nums.tmaTon as number,
+        cicloTarget: nums.ciclo as number,
+        rebateDeductionPct: nums.deducao as number,
+        camisa10BonusAmount: nums.camisa10 as number,
+      };
+      await api.updateCompensationSettings(novo);
+      setBase(novo);
+      setV(paraValores(novo));
+      setAviso({ tipo: "ok", texto: "Parâmetros salvos." });
+    } catch (err) {
+      console.error(err);
+      setAviso({ tipo: "err", texto: "Não foi possível salvar. Confira se você é Admin e tente de novo." });
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const cartao = "space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6";
+  const titulo = "flex items-center gap-2 border-b border-slate-100 pb-3 text-[15px] font-extrabold text-slate-900";
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs uppercase tracking-wider mb-1">
-            <Sliders className="w-4 h-4 text-emerald-600" />
-            HERMES PERFORMANCE • CONFIGURAÇÕES
-          </div>
-          <h2 className="text-xl font-black text-slate-900">
-            Parâmetros Globais da Operação
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Ajuste de metas padrão de TMA, taxas de retenção de bônus e valores do Programa Camisa 10.
-          </p>
-        </div>
+      <div className="max-w-2xl">
+        <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">
+          <Sliders className="h-3.5 w-3.5" aria-hidden="true" /> HERMES Performance · Configurações
+        </p>
+        <h2 className="text-2xl tracking-tight text-slate-900 sm:text-3xl">Parâmetros globais da operação</h2>
+        <p className="mt-1.5 text-sm text-slate-500">
+          Metas padrão de TMA e Ciclo, dedução do pool de bônus e valor do Camisa 10. Valem para Indicadores, Rankings e Remuneração.
+        </p>
       </div>
 
-      <form onSubmit={handleSaveSettings} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Metas Padrão de Indicadores */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            Metas Globais Padrão para Franquias (KPIs)
+      {!isAdmin && (
+        <p className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600">
+          <Lock className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          Somente administradores podem alterar os parâmetros. Você pode consultar os valores atuais.
+        </p>
+      )}
+
+      <form onSubmit={salvar} noValidate className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+        <section className={cartao} aria-labelledby="hm-cfg-metas">
+          <h3 id="hm-cfg-metas" className={titulo}>
+            <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            Metas padrão das franquias
           </h3>
+          <Campo id="hm-cfg-stone" label={`Meta TMA Stone (${sinal(base.tmaStoneLowerIsBetter)})`} value={v.tmaStone} onChange={set("tmaStone")} disabled={!isAdmin} sufixo="h" invalido={invalido("tmaStone")} />
+          <Campo id="hm-cfg-ton" label={`Meta TMA Ton (${sinal(base.tmaTonLowerIsBetter)})`} value={v.tmaTon} onChange={set("tmaTon")} disabled={!isAdmin} sufixo="h" invalido={invalido("tmaTon")} />
+          <Campo id="hm-cfg-ciclo" label={`Meta Ciclo de Triagem (${sinal(base.cicloLowerIsBetter)})`} value={v.ciclo} onChange={set("ciclo")} disabled={!isAdmin} sufixo="h" invalido={invalido("ciclo")} />
+        </section>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">Meta Padrão TMA Stone (≤)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={defaultTMAStone}
-                onChange={(e) => setDefaultTMAStone(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">Meta Padrão TMA Ton (≤)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={defaultTMATon}
-                onChange={(e) => setDefaultTMATon(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">Meta Padrão Ciclo (≤)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={defaultCiclo}
-                onChange={(e) => setDefaultCiclo(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Regras Financeiras e Rebate */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
-            <Database className="w-4 h-4 text-emerald-600" />
-            Regras de Repasse & Rebate SCL
+        <section className={cartao} aria-labelledby="hm-cfg-regras">
+          <h3 id="hm-cfg-regras" className={titulo}>
+            <Database className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            Repasse e rebate SCL
           </h3>
+          <Campo
+            id="hm-cfg-deducao"
+            label="Dedução do pool de bônus sobre o rebate bruto"
+            value={v.deducao}
+            onChange={set("deducao")}
+            disabled={!isAdmin}
+            sufixo="%"
+            invalido={invalido("deducao")}
+            ajuda="Rebate líquido = rebate bruto menos esse percentual. Valor de referência: 10%."
+          />
+          <Campo
+            id="hm-cfg-c10"
+            label="Bônus Camisa 10 por cliente credenciado"
+            value={v.camisa10}
+            onChange={set("camisa10")}
+            disabled={!isAdmin}
+            prefixo="R$"
+            invalido={invalido("camisa10")}
+            ajuda="Valor de referência: R$ 30,00 por cliente."
+          />
+        </section>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">% Dedução Pool de Bônus sobre Rebate Bruto</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  value={bonusPoolDeduction}
-                  onChange={(e) => setBonusPoolDeduction(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold"
-                />
-                <span className="absolute right-3 top-2 text-slate-400 font-bold">%</span>
-              </div>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">
-                Default: 10% (Rebate Menos Bônus = Rebate Total - 10%).
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between md:col-span-2">
+          <div className="min-h-[24px] text-sm" aria-live="polite">
+            {aviso ? (
+              <span className={`flex items-center gap-1.5 font-bold ${aviso.tipo === "ok" ? "text-emerald-700" : "text-red-700"}`}>
+                {aviso.tipo === "ok" ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4" aria-hidden="true" />}
+                {aviso.texto}
               </span>
-            </div>
-
-            <div>
-              <label className="block text-slate-700 font-bold mb-1">Valor do Bônus Camisa 10 por Cliente Credenciado</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="5"
-                  value={camisa10BonusValue}
-                  onChange={(e) => setCamisa10BonusValue(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold"
-                />
-                <span className="absolute right-3 top-2 text-slate-400 font-bold">R$</span>
-              </div>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">
-                Default: R$ 30,00 por cliente em status Credenciado.
+            ) : temErro ? (
+              <span className="flex items-center gap-1.5 text-red-700">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Use apenas números (a dedução vai de 0 a 100).
               </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Submit Bar */}
-        <div className="md:col-span-2 flex items-center justify-between bg-slate-900 text-white p-4 rounded-2xl">
-          <span className="text-xs text-slate-300 flex items-center gap-1.5 font-medium">
-            <Lock className="w-4 h-4 text-emerald-400" />
-            Alterações refletem imediatamente nos módulos de cálculo do HERMES.
-          </span>
-
-          <div className="flex items-center gap-3">
-            {savedSuccess && (
-              <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
-                <CheckCircle2 className="w-4 h-4" /> Configurações Salvas!
-              </span>
+            ) : mudou ? (
+              <span className="text-slate-600">Há alterações ainda não salvas.</span>
+            ) : (
+              <span className="text-slate-400">Nenhuma alteração.</span>
             )}
-            <button
-              type="submit"
-              className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center gap-2"
-            >
-              <Save className="w-4 h-4" />
-              Salvar Parâmetros
-            </button>
           </div>
+
+          {isAdmin && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {mudou && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setV(paraValores(base));
+                    setAviso(null);
+                  }}
+                  className="min-h-[44px] rounded-full px-5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                >
+                  Descartar
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={salvando || !mudou || temErro}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-emerald-600 px-7 text-sm font-black text-white shadow-sm transition-all hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {salvando ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+                {salvando ? "Salvando…" : "Salvar parâmetros"}
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </div>

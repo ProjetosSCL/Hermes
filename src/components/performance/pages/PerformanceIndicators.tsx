@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Target, Calendar, CheckCircle2, XCircle, Clock, Filter, Search, Pencil, Building2 } from "lucide-react";
+import { Target, Calendar, CheckCircle2, XCircle, Clock, Filter, Search, Pencil, Building2, Loader2, RefreshCw } from "lucide-react";
 import * as api from "../../../services/api";
 import { supabase } from "../../../services/supabaseClient";
 import { Franchise, UserAgent } from "../../../types";
@@ -32,7 +32,7 @@ const PersonAvatar: React.FC<{ name: string; url?: string; size?: number }> = ({
   const [quebrada, setQuebrada] = useState(false);
   useEffect(() => setQuebrada(false), [url]);
   const dim = { width: size, height: size };
-  if (url && !quebrada) return <img src={url} alt={name} style={dim} onError={() => setQuebrada(true)} className="rounded-full object-cover border border-emerald-300 bg-white flex-shrink-0" />;
+  if (url && !quebrada) return <img src={url} alt="" style={dim} onError={() => setQuebrada(true)} className="rounded-full object-cover border border-emerald-300 bg-white flex-shrink-0" />;
   return (
     <div aria-hidden="true" style={{ ...dim, fontSize: Math.max(7, Math.round(size * 0.4)) }} className="rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center font-black flex-shrink-0">
       {name.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
@@ -44,7 +44,7 @@ const FranchiseAvatar: React.FC<{ name: string; url?: string; size?: number }> =
   const [quebrada, setQuebrada] = useState(false);
   useEffect(() => setQuebrada(false), [url]);
   const dim = { width: size, height: size };
-  if (url && !quebrada) return <img src={url} alt={name} style={dim} onError={() => setQuebrada(true)} className="rounded-full object-cover border border-slate-200 bg-white flex-shrink-0" />;
+  if (url && !quebrada) return <img src={url} alt="" style={dim} onError={() => setQuebrada(true)} className="rounded-full object-cover border border-slate-200 bg-white flex-shrink-0" />;
   return (
     <div aria-hidden="true" style={{ ...dim, fontSize: Math.max(8, Math.round(size * 0.34)) }} className="rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center font-black flex-shrink-0">
       {name.slice(0, 2).toUpperCase()}
@@ -68,9 +68,12 @@ export const PerformanceIndicators: React.FC<{ onEditar?: () => void }> = ({ onE
   const [mes, setMes] = useState(mesAnterior.getMonth() + 1);
   const [filtro, setFiltro] = useState<Filtro>("TODAS");
   const [busca, setBusca] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let cancelado = false;
+    setLoading(true);
+    setErro(null);
     (async () => {
       try {
         let admin = false;
@@ -108,10 +111,29 @@ export const PerformanceIndicators: React.FC<{ onEditar?: () => void }> = ({ onE
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [tentativa]);
 
-  if (loading) return <p className="text-xs text-slate-500">Carregando indicadores...</p>;
-  if (erro || !settings) return <p className="text-xs text-red-600">{erro ?? "Não foi possível carregar as regras e metas."}</p>;
+  if (loading)
+    return (
+      <p role="status" className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-sm font-medium text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        Carregando indicadores…
+      </p>
+    );
+  if (erro || !settings)
+    return (
+      <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
+        <p className="text-sm text-red-700">{erro ?? "Não foi possível carregar as regras e metas."}</p>
+        <button
+          type="button"
+          onClick={() => setTentativa((n) => n + 1)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-600 px-6 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Tentar de novo
+        </button>
+      </div>
+    );
 
   const s = settings;
   const anos = [agora.getFullYear() - 1, agora.getFullYear(), agora.getFullYear() + 1];
@@ -159,189 +181,214 @@ export const PerformanceIndicators: React.FC<{ onEditar?: () => void }> = ({ onE
 
   const corMedia = (v: number | null, meta: number, menor: boolean) => (v === null ? "text-slate-500" : bate(v, meta, menor) ? "text-emerald-600" : "text-red-600");
 
-  const caixa = (rotulo: string, meta: number, menor: boolean, valor: number | null, ok: boolean | null, nota: string, naoSeAplica = false) => (
-    <div className={`rounded-xl border px-3 py-2.5 ${naoSeAplica ? "bg-slate-50 border-slate-200" : ok === null ? "bg-slate-50 border-slate-200" : ok ? "bg-emerald-50/70 border-emerald-200" : "bg-red-50/70 border-red-200"}`}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[11px] font-extrabold text-slate-800">
-          {rotulo} <span className="font-medium text-slate-400">(Meta: {menor ? "≤" : "≥"} {dec(meta, 2)}h)</span>
-        </p>
-        {naoSeAplica ? (
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 whitespace-nowrap">Não se aplica</span>
-        ) : ok === null ? (
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 whitespace-nowrap">Sem dado</span>
-        ) : ok ? (
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 whitespace-nowrap inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Atingido</span>
-        ) : (
-          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 whitespace-nowrap inline-flex items-center gap-1"><XCircle className="w-3 h-3" /> Não atingido</span>
-        )}
+  const linha = (rotulo: string, meta: number, menor: boolean, valor: number | null, ok: boolean | null, nota: string, naoSeAplica = false) => {
+    const neutro = naoSeAplica || ok === null;
+    return (
+      <div className={`rounded-xl border px-3.5 py-3 ${neutro ? "border-slate-200 bg-slate-50" : ok ? "border-emerald-200 bg-emerald-50/60" : "border-red-200 bg-red-50/60"}`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-slate-900">{rotulo}</p>
+            <p className="text-[11px] text-slate-500">
+              Meta {menor ? "≤" : "≥"} {dec(meta, 2)} h
+            </p>
+          </div>
+          <div className="flex flex-shrink-0 items-center gap-2.5">
+            <p className="font-mono text-xl font-black tabular-nums text-slate-900">
+              {horas(valor)}
+              <span className="ml-1 text-[11px] font-bold text-slate-400">h</span>
+            </p>
+            {naoSeAplica ? (
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">N/A</span>
+            ) : ok === null ? (
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Sem dado</span>
+            ) : ok ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-label="Atingido" />
+            ) : (
+              <XCircle className="h-5 w-5 text-red-600" aria-label="Não atingido" />
+            )}
+          </div>
+        </div>
+        {nota && <p className="mt-1.5 text-[11px] text-slate-500">{nota}</p>}
       </div>
-      <div className="flex items-end justify-between mt-1">
-        <p className="font-mono text-xl font-black text-slate-900">{horas(valor)} <span className="text-[10px] font-bold text-slate-400">h</span></p>
-        <p className="text-[9px] text-slate-500 text-right">{nota}</p>
-      </div>
-    </div>
-  );
+    );
+  };
+
+  const chipSituacao = (c: (typeof cartoes)[number]) =>
+    c.situacao === "CONFORME" ? (
+      <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">100% conforme</span>
+    ) : c.situacao === "RESSALVA" ? (
+      <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">Com ressalva</span>
+    ) : (
+      <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">{c.ind ? "Dados pendentes" : "Sem lançamento"}</span>
+    );
+
+  const selCls = "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 sm:text-sm";
+  const kpiCard = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
+  const kpiLabel = "flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500";
 
   return (
-    <div className="space-y-5">
-      {/* Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-        <div className="max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full uppercase">
-              <Target className="w-3 h-3" /> Hermes Performance • Módulo Indicadores
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase">
-              <Calendar className="w-3 h-3" /> {ehMesAnterior ? "Mês anterior (competência fechada)" : "Consulta de competência"}
-            </span>
-          </div>
-          <h2 className="text-2xl font-black text-white mt-3">
-            Indicadores de Performance das Franquias <span className="text-emerald-400">({periodo})</span>
+    <div className="space-y-6">
+      {/* Título e mês de referência */}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 max-w-2xl">
+          <p className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">
+            <span className="flex items-center gap-1.5"><Target className="h-3.5 w-3.5" aria-hidden="true" /> HERMES Performance · Indicadores</span>
+            <span className="flex items-center gap-1.5 text-amber-700"><Calendar className="h-3.5 w-3.5" aria-hidden="true" /> {ehMesAnterior ? "Mês anterior, competência fechada" : "Consulta de competência"}</span>
+          </p>
+          <h2 className="text-2xl tracking-tight text-slate-900 sm:text-3xl">
+            Indicadores das franquias <span className="text-emerald-700">({periodo})</span>
           </h2>
-          <p className="text-xs text-slate-400 mt-2">
-            Aqui ficam consolidados os indicadores do mês fechado de cada franquia. TMA Stone, TMA Ton e Ciclo de Triagem apurados pela unidade são
-            herdados por todos os Angels da franquia no cálculo da Remuneração Variável. Tela só de consulta: para lançar ou corrigir, use{" "}
-            <b className="text-slate-200">Remuneração Variável → Franquias & Rebate</b>.
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            TMA Stone, TMA Ton e Ciclo de Triagem de cada franquia são herdados por todos os Angels dela na Remuneração Variável. Esta tela é só de consulta: para lançar ou corrigir, use{" "}
+            <b className="text-slate-700">Remuneração Variável → Franquias &amp; Rebate</b>.
           </p>
         </div>
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-4 min-w-[17rem]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-extrabold text-slate-300 uppercase flex items-center gap-1.5"><Calendar className="w-3 h-3" /> Mês de referência</p>
-            <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full ${ehMesAnterior ? "bg-emerald-500 text-white" : "bg-slate-600 text-slate-200"}`}>
-              {ehMesAnterior ? "VIGENTE (MÊS ANTERIOR)" : "CONSULTA"}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 mt-3">
+
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:w-80 lg:flex-shrink-0">
+          <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="block text-[9px] font-bold text-slate-400 mb-1">Mês fechado</span>
-              <select aria-label="Mês" value={mes} onChange={(e) => setMes(Number(e.target.value))} className="w-full bg-slate-800 border border-white/10 text-white text-xs font-bold rounded-lg px-2.5 py-2">
+              <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">Mês fechado</span>
+              <select aria-label="Mês" value={mes} onChange={(e) => setMes(Number(e.target.value))} className={selCls}>
                 {MESES.map((m, i) => (
                   <option key={m} value={i + 1}>{m}</option>
                 ))}
               </select>
             </label>
             <label className="block">
-              <span className="block text-[9px] font-bold text-slate-400 mb-1">Ano</span>
-              <select aria-label="Ano" value={ano} onChange={(e) => setAno(Number(e.target.value))} className="w-full bg-slate-800 border border-white/10 text-white text-xs font-bold rounded-lg px-2.5 py-2">
+              <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">Ano</span>
+              <select aria-label="Ano" value={ano} onChange={(e) => setAno(Number(e.target.value))} className={selCls}>
                 {anos.map((y) => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
             </label>
           </div>
-          <p className="text-[10px] text-slate-400 mt-3">
-            Metas padrão: <span className="font-mono font-bold text-emerald-300">{metaTxt}</span>
+          <p className="mt-3 text-[11px] text-slate-500">
+            Metas padrão: <span className="font-mono font-bold text-emerald-700">{metaTxt}</span>
           </p>
         </div>
       </div>
 
-      {/* Cartões de resumo */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="flex items-center justify-between"><p className="text-[10px] font-extrabold text-slate-500">Competência</p><Calendar className="w-4 h-4 text-emerald-500" /></div>
-          <p className="mt-2 text-lg font-black text-slate-900">{periodo}</p>
-          <p className="text-[10px] font-bold text-emerald-600">{ehMesAnterior ? "Mês fechado / Anterior" : "Consulta"}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="flex items-center justify-between"><p className="text-[10px] font-extrabold text-slate-500">100% Conformes</p><CheckCircle2 className="w-4 h-4 text-emerald-500" /></div>
-          <p className="mt-2 text-lg font-black text-emerald-600">
-            {nConformes} / {cartoes.length} ({cartoes.length ? Math.round((nConformes / cartoes.length) * 100) : 0}%)
+      {/* Resumo */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className={`${kpiCard} col-span-2 xl:col-span-1`}>
+          <p className={kpiLabel}>100% conformes <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" /></p>
+          <p className="mt-2 text-3xl font-black leading-none tabular-nums tracking-tight text-emerald-600">
+            {nConformes} <span className="text-sm font-semibold tracking-normal text-slate-500">de {cartoes.length} ({cartoes.length ? Math.round((nConformes / cartoes.length) * 100) : 0}%)</span>
           </p>
-          <p className="text-[10px] text-slate-500">Todas as metas da franquia batidas</p>
+          <p className="mt-2 text-xs text-slate-500">Franquias que bateram todas as metas</p>
         </div>
         {(
           [
             ["Média TMA Stone", mStone, s.tmaStoneTarget, s.tmaStoneLowerIsBetter],
             ["Média TMA Ton", mTon, s.tmaTonTarget, s.tmaTonLowerIsBetter],
-            ["Média Ciclo Triagem", mCiclo, s.cicloTarget, s.cicloLowerIsBetter],
+            ["Média Ciclo", mCiclo, s.cicloTarget, s.cicloLowerIsBetter],
           ] as const
         ).map(([rotulo, v, meta, menor]) => (
-          <div key={rotulo} className="bg-white border border-slate-200 rounded-2xl p-4">
-            <div className="flex items-center justify-between"><p className="text-[10px] font-extrabold text-slate-500">{rotulo}</p><Clock className="w-4 h-4 text-slate-400" /></div>
-            <p className={`mt-2 text-lg font-black ${corMedia(v, meta, menor)}`}>{v === null ? "—" : `${dec(v, 2)}h`}</p>
-            <p className="text-[10px] text-slate-500">Meta global: {menor ? "≤" : "≥"} {dec(meta, 2)}h</p>
+          <div key={rotulo} className={kpiCard}>
+            <p className={kpiLabel}>{rotulo} <Clock className="hidden h-4 w-4 text-slate-400 sm:block" aria-hidden="true" /></p>
+            <p className={`mt-2 text-3xl font-black leading-none tabular-nums tracking-tight ${corMedia(v, meta, menor)}`}>{v === null ? "—" : `${dec(v, 2)}h`}</p>
+            <p className="mt-2 text-xs text-slate-500">Meta global: {menor ? "≤" : "≥"} {dec(meta, 2)}h</p>
           </div>
         ))}
       </div>
 
-      {/* Filtro */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Filtros */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5"><Filter className="w-3.5 h-3.5" /> Filtrar status:</span>
+          <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500"><Filter className="h-3.5 w-3.5" aria-hidden="true" /> Situação</span>
           {(
             [
-              ["TODAS", `Todas (${cartoes.length})`, "bg-slate-900 text-white border-slate-900", "bg-white text-slate-700 border-slate-200"],
-              ["CONFORME", `100% Conformes (${nConformes})`, "bg-emerald-600 text-white border-emerald-600", "bg-emerald-50 text-emerald-700 border-emerald-200"],
-              ["RESSALVA", `Com Ressalva (${nRessalva})`, "bg-amber-500 text-white border-amber-500", "bg-amber-50 text-amber-700 border-amber-200"],
-              ...(nPendentes > 0 ? [["PENDENTE", `Pendentes (${nPendentes})`, "bg-slate-600 text-white border-slate-600", "bg-slate-50 text-slate-600 border-slate-200"] as const] : []),
+              ["TODAS", `Todas (${cartoes.length})`, "bg-slate-900 text-white border-slate-900", "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"],
+              ["CONFORME", `100% conformes (${nConformes})`, "bg-emerald-600 text-white border-emerald-600", "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"],
+              ["RESSALVA", `Com ressalva (${nRessalva})`, "bg-amber-500 text-white border-amber-500", "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"],
+              ...(nPendentes > 0 ? [["PENDENTE", `Pendentes (${nPendentes})`, "bg-slate-600 text-white border-slate-600", "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"] as const] : []),
             ] as ReadonlyArray<readonly [Filtro, string, string, string]>
           ).map(([id, rotulo, ativo, inativo]) => (
-            <button key={id} onClick={() => setFiltro(id)} className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold border ${filtro === id ? ativo : inativo}`}>
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFiltro(id)}
+              aria-pressed={filtro === id}
+              className={`min-h-[40px] rounded-full border px-4 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${filtro === id ? ativo : inativo}`}
+            >
               {rotulo}
             </button>
           ))}
         </div>
-        <div className="relative lg:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input aria-label="Buscar franquia" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar franquia ou cidade..." className="w-full border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs" />
+        <div className="relative lg:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            aria-label="Buscar franquia"
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar franquia ou cidade…"
+            className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 text-base focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 sm:text-sm"
+          />
         </div>
       </div>
 
-      {visiveis.length === 0 && <p className="text-xs text-slate-500 bg-white border border-slate-200 rounded-2xl p-4">Nenhuma franquia encontrada com esse filtro.</p>}
+      {visiveis.length === 0 && (
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">Nenhuma franquia encontrada com esse filtro.</p>
+      )}
 
-      {/* Cartões por franquia */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* Franquias */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visiveis.map((c) => {
           const borda = c.situacao === "CONFORME" ? "border-emerald-300" : c.situacao === "RESSALVA" ? "border-amber-300" : "border-slate-200";
           return (
-            <div key={c.f.id} data-franquia={c.f.name} className={`bg-white border-2 ${borda} rounded-3xl p-4 space-y-3`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-1 rounded-md uppercase">
-                  <Calendar className="w-3 h-3" /> {periodo}{ehMesAnterior ? " (mês anterior)" : ""}
-                </span>
-                {c.situacao === "CONFORME" && <span className="text-[9px] font-extrabold px-2 py-1 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-200 uppercase">Conforme (100%)</span>}
-                {c.situacao === "RESSALVA" && <span className="text-[9px] font-extrabold px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-300 uppercase">Possui ressalva</span>}
-                {c.situacao === "PENDENTE" && <span className="text-[9px] font-extrabold px-2 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-300 uppercase">{c.ind ? "Dados pendentes" : "Sem lançamento"}</span>}
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FranchiseAvatar name={c.f.name} url={photos[c.f.id]} size={34} />
+            <article key={c.f.id} data-franquia={c.f.name} className={`space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5 ${borda}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <FranchiseAvatar name={c.f.name} url={photos[c.f.id]} size={40} />
                   <div className="min-w-0">
-                    <p className="text-sm font-black text-slate-900">Franquia {c.f.name}</p>
-                    <p className="text-[10px] text-slate-500">{c.f.name}/{ufDe(c.f.cityRegion)}</p>
+                    <h3 className="text-[15px] font-black leading-tight text-slate-900">Franquia {c.f.name}</h3>
+                    <p className="text-[11px] text-slate-500">{c.f.name}/{ufDe(c.f.cityRegion)}</p>
                   </div>
                 </div>
                 {isAdmin && onEditar && (
-                  <button aria-label={`Editar indicadores de ${c.f.name}`} title="Editar em Remuneração Variável" onClick={onEditar} className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50">
-                    <Pencil className="w-4 h-4" />
+                  <button
+                    type="button"
+                    aria-label={`Editar indicadores de ${c.f.name}`}
+                    title="Editar em Remuneração Variável"
+                    onClick={onEditar}
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                <span className="text-[11px] font-bold text-slate-600">Metas atingidas:</span>
-                <span className={`text-[11px] font-black px-2 py-0.5 rounded-md ${c.situacao === "CONFORME" ? "bg-emerald-100 text-emerald-700" : c.situacao === "RESSALVA" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>
-                  {c.ind ? `${c.atingidas} / ${c.total}` : "—"}
+              <div className="flex items-center justify-between gap-2">
+                {chipSituacao(c)}
+                <span className="text-xs text-slate-500">
+                  Metas atingidas: <b className="tabular-nums text-slate-800">{c.ind ? `${c.atingidas}/${c.total}` : "—"}</b>
                 </span>
               </div>
 
-              {caixa("TMA Stone", s.tmaStoneTarget, s.tmaStoneLowerIsBetter, c.ind?.tmaStone ?? null, c.h.s, c.h.s ? `vale ${dec(s.pctTmaStoneReversa, 1)}% (reversa) · ${dec(s.pctTmaStoneNormal, 1)}% (campo)` : c.h.s === false ? "+0,0% de bônus" : "")}
-              {caixa("TMA Ton", s.tmaTonTarget, s.tmaTonLowerIsBetter, c.ind?.tmaTon ?? null, c.h.t, c.h.t ? `vale ${dec(s.pctTmaTonReversa, 1)}% (reversa) · ${dec(s.pctTmaTonNormal, 1)}% (campo)` : c.h.t === false ? "+0,0% de bônus" : "")}
-              {caixa("Ciclo de Triagem", s.cicloTarget, s.cicloLowerIsBetter, c.ind?.ciclo ?? null, c.h.c, c.h.c ? `vale ${dec(s.pctCicloReversa, 1)}% (só reversa)` : c.h.c === false ? "+0,0% de bônus" : "", !c.precisaCiclo && c.h.c === null)}
+              <div className="space-y-2">
+                {linha("TMA Stone", s.tmaStoneTarget, s.tmaStoneLowerIsBetter, c.ind?.tmaStone ?? null, c.h.s, c.h.s ? `Vale ${dec(s.pctTmaStoneReversa, 1)}% (reversa) · ${dec(s.pctTmaStoneNormal, 1)}% (campo)` : c.h.s === false ? "Sem bônus neste indicador" : "")}
+                {linha("TMA Ton", s.tmaTonTarget, s.tmaTonLowerIsBetter, c.ind?.tmaTon ?? null, c.h.t, c.h.t ? `Vale ${dec(s.pctTmaTonReversa, 1)}% (reversa) · ${dec(s.pctTmaTonNormal, 1)}% (campo)` : c.h.t === false ? "Sem bônus neste indicador" : "")}
+                {linha("Ciclo de Triagem", s.cicloTarget, s.cicloLowerIsBetter, c.ind?.ciclo ?? null, c.h.c, c.h.c ? `Vale ${dec(s.pctCicloReversa, 1)}% (só reversa)` : c.h.c === false ? "Sem bônus neste indicador" : "", !c.precisaCiclo && c.h.c === null)}
+              </div>
 
               <div>
-                <p className="text-[10px] font-extrabold text-emerald-700 flex items-center gap-1.5 mb-1.5">
-                  <Building2 className="w-3 h-3" /> Angels que herdaram estes KPIs ({c.angels.length}):
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" /> Angels que herdaram estes KPIs ({c.angels.length})
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {c.angels.length === 0 && <span className="text-[10px] text-slate-400">Nenhum Green Angel cadastrado nesta franquia.</span>}
+                  {c.angels.length === 0 && <span className="text-xs text-slate-400">Nenhum Green Angel cadastrado nesta franquia.</span>}
                   {c.angels.map((a) => {
                     const faz = reversa ? !!reversa[a.id] : null;
                     const pct = c.ind && faz !== null && c.h.s !== null && c.h.t !== null ? pctAngel(c.h, faz) : null;
                     return (
-                      <span key={a.id} title={faz === null ? a.name : `${a.name}: ${faz ? "faz" : "não faz"} logística reversa (máximo ${dec(maxAngel(faz), 1)}%)`} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full pl-1 pr-2 py-0.5 text-[10px] font-bold text-slate-700">
-                        <PersonAvatar name={a.name} url={a.avatarUrl} size={18} />
+                      <span
+                        key={a.id}
+                        title={faz === null ? a.name : `${a.name}: ${faz ? "faz" : "não faz"} logística reversa (máximo ${dec(maxAngel(faz), 1)}%)`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-1 pr-2.5 text-xs font-bold text-slate-700"
+                      >
+                        <PersonAvatar name={a.name} url={a.avatarUrl} size={22} />
                         {a.name}
                         <span className={pct === null ? "text-slate-400" : "text-emerald-700"}>{pct === null ? "—" : `+${dec(pct, 1)}%`}</span>
                       </span>
@@ -350,11 +397,11 @@ export const PerformanceIndicators: React.FC<{ onEditar?: () => void }> = ({ onE
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px] text-slate-500">
-                <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> Base {MESES[mes - 1]} de {ano}</span>
-                <span className="font-extrabold text-slate-700">Total OS: {c.ind && c.ind.totalServiceOrders > 0 ? inteiro(c.ind.totalServiceOrders) : "—"}</span>
-              </div>
-            </div>
+              <p className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <span>Total de OS no mês</span>
+                <b className="tabular-nums text-slate-800">{c.ind && c.ind.totalServiceOrders > 0 ? inteiro(c.ind.totalServiceOrders) : "—"}</b>
+              </p>
+            </article>
           );
         })}
       </div>

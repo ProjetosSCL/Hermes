@@ -6,6 +6,17 @@ interface SignaturePadProps {
   label?: string;
 }
 
+/** Converte o ponto tocado (pixels da tela) para o pixel certo do desenho, mesmo quando o canvas é exibido em outro tamanho. */
+const pontoNoCanvas = (canvas: HTMLCanvasElement, e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = 'touches' in e ? e.touches[0].clientX : e.clientX;
+  const cy = 'touches' in e ? e.touches[0].clientY : e.clientY;
+  return {
+    x: ((cx - rect.left) * canvas.width) / (rect.width || canvas.width),
+    y: ((cy - rect.top) * canvas.height) / (rect.height || canvas.height),
+  };
+};
+
 export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, label = "Assinatura Digital do Responsável" }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -32,9 +43,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, label = "Ass
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    const { x, y } = pontoNoCanvas(canvas, e);
 
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -47,9 +56,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, label = "Ass
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const x = 'touches' in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = 'touches' in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    const { x, y } = pontoNoCanvas(canvas, e);
 
     ctx.lineTo(x, y);
     ctx.stroke();
@@ -74,19 +81,19 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, label = "Ass
 
   return (
     <div className="w-full flex flex-col gap-2">
-      <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+      <div className="flex items-center justify-between text-sm font-bold text-slate-800">
         <span>{label}</span>
         {hasSigned && (
           <button
             type="button"
             onClick={clearCanvas}
-            className="flex items-center gap-1 text-red-600 hover:underline"
+            className="flex min-h-[40px] items-center gap-1 px-2 text-red-600 hover:underline"
           >
             <RotateCcw className="w-3 h-3" /> Limpar
           </button>
         )}
       </div>
-      <div className="relative w-full h-32 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden cursor-crosshair">
+      <div className="relative w-full h-36 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden cursor-crosshair">
         <canvas
           ref={canvasRef}
           width={400}

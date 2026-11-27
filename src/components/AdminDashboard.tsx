@@ -447,153 +447,112 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </motion.div>
       )}
 
-      {/* Admin Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1.5">
-              <Sparkles className="w-4 h-4" />
-              <span>Painel do Administrador Geral • Hermes</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Gestão Global de Franquias & Inventário
-            </h2>
-            <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl">
-              Controle centralizado para cadastrar franquias, criar novos acessos de agentes e alimentar estoques de maquininhas POS em tempo real.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {currentUser && (
-              <div className="hidden lg:flex items-center gap-3 bg-white/10 backdrop-blur-md p-2.5 px-3.5 rounded-2xl border border-white/15">
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-400/50 flex-shrink-0"
-                />
-                <div className="text-left">
-                  <div className="text-xs font-black text-white">{currentUser.name}</div>
-                  <div className="text-[10px] text-emerald-300 font-extrabold uppercase tracking-wider">
-                    {currentUser.jobTitle || (currentUser.role === 'ADMIN' ? 'Administrador Geral' : currentUser.role === 'LIDER_FRANQUIA' ? 'Líder Regional' : 'Agente de Campo')}
-                  </div>
-                  <div className="text-[10px] text-slate-300 font-medium">{currentUser.franchiseName}</div>
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={() => setIsSyncSheetsOpen(true)}
-              className="flex items-center gap-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-              <span>Sincronizar Google Sheets</span>
-            </button>
-            <button
-              onClick={() => setIsAddFranchiseOpen(true)}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all shadow-md"
-            >
-              <Building className="w-4 h-4" />
-              <span>+ Nova Franquia</span>
-            </button>
-            <button
-              onClick={() => setIsAddAgentOpen(true)}
-              className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl font-bold text-xs transition-all"
-            >
-              <UserPlus className="w-4 h-4 text-emerald-400" />
-              <span>+ Novo Agente</span>
-            </button>
-            <button
-              onClick={() => setIsAddStockOpen(true)}
-              className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl font-bold text-xs transition-all"
-            >
-              <Package className="w-4 h-4 text-emerald-400" />
-              <span>+ Carga de Estoque</span>
-            </button>
-          </div>
+      {/* Título e ações */}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">Administração geral</p>
+          <h2 className="text-3xl tracking-tight text-slate-900 sm:text-4xl">Franquias e inventário</h2>
+          <p className="mt-1.5 max-w-xl text-sm text-slate-500">
+            Cadastre franquias, crie acessos de agentes e alimente o estoque de maquininhas.
+          </p>
         </div>
 
-        {/* Global Summary Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-xs">
-          <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-slate-400 font-semibold block">Total de Franquias</span>
-            <span className="text-xl font-black text-white mt-0.5 block">{franchises.length} Ativas</span>
-          </div>
-          <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-slate-400 font-semibold block">Agentes Cadastrados</span>
-            <span className="text-xl font-black text-emerald-400 mt-0.5 block">{agents.length} Agentes</span>
-          </div>
-          <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-slate-400 font-semibold block">Total Maquininhas</span>
-            <span className="text-xl font-black text-white mt-0.5 block">{machines.length} Unidades</span>
-          </div>
-          <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-slate-400 font-semibold block">Em Estoque Central</span>
-            <span className="text-xl font-black text-emerald-400 mt-0.5 block">
-              {machines.filter(m => m.status === 'ESTOQUE').length} Disponíveis
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsAddFranchiseOpen(true)}
+            className="flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-600 px-5 text-sm font-bold text-white shadow-sm transition-all hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 active:scale-[0.97]"
+          >
+            <Building className="h-4 w-4" aria-hidden="true" />
+            Nova franquia
+          </button>
+          {[
+            { label: 'Novo agente', Icon: UserPlus, onClick: () => setIsAddAgentOpen(true) },
+            { label: 'Carga de estoque', Icon: Package, onClick: () => setIsAddStockOpen(true) },
+            { label: 'Sincronizar Sheets', Icon: FileSpreadsheet, onClick: () => setIsSyncSheetsOpen(true) },
+          ].map(({ label, Icon, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={onClick}
+              className="flex min-h-[44px] items-center gap-2 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 active:scale-[0.97]"
+            >
+              <Icon className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Main Tabs Navigation & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex bg-slate-100 p-1 rounded-xl text-xs w-full sm:w-auto">
-          <button
-            onClick={() => setActiveTab('FRANQUIAS')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold transition-all ${
-              activeTab === 'FRANQUIAS'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Building2 className="w-4 h-4" />
-            <span>Minhas Franquias ({franchises.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('AGENTES')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold transition-all ${
-              activeTab === 'AGENTES'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Meus Agentes ({agents.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('ESTOQUE')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold transition-all ${
-              activeTab === 'ESTOQUE'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Estoque de Máquinas ({machines.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('GREEN_ANGELS')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold transition-all ${
-              activeTab === 'GREEN_ANGELS'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Shirt className="w-4 h-4" />
-            <span>Green Angels ({angelRegistrations.length})</span>
-          </button>
+      {/* Números gerais */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {[
+          {
+            label: 'Franquias',
+            value: franchises.filter((f) => f.status === 'ATIVA').length,
+            of: franchises.length,
+            note: 'ativas',
+          },
+          { label: 'Agentes', value: agents.length, note: 'cadastrados' },
+          { label: 'Máquinas', value: machines.length, note: 'no sistema' },
+          { label: 'Em estoque', value: machines.filter((m) => m.status === 'ESTOQUE').length, note: 'disponíveis' },
+        ].map((k) => (
+          <div key={k.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-[11px] sm:tracking-[0.14em]">{k.label}</p>
+            <p className="mt-2 text-3xl font-black leading-none tabular-nums tracking-tight text-slate-900 sm:text-4xl">
+              {k.value}
+              {k.of !== undefined && k.of !== k.value && (
+                <span className="ml-1.5 text-sm font-semibold tracking-normal text-slate-400">de {k.of}</span>
+              )}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">{k.note}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Abas e busca */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
+          <div role="tablist" aria-label="Seções da administração" className="inline-flex min-w-max rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+            {([
+              { id: 'FRANQUIAS', label: 'Franquias', count: franchises.length, Icon: Building2 },
+              { id: 'AGENTES', label: 'Agentes', count: agents.length, Icon: Users },
+              { id: 'ESTOQUE', label: 'Estoque', count: machines.length, Icon: Package },
+              { id: 'GREEN_ANGELS', label: 'Green Angels', count: angelRegistrations.length, Icon: Shirt },
+            ] as const).map(({ id, label, count, Icon }) => {
+              const on = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setActiveTab(id)}
+                  className={`flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                    on ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {label}
+                  <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${on ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Search input */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+        <div className="relative w-full lg:w-80">
+          <label htmlFor="hm-admin-search" className="sr-only">Buscar</label>
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
-            type="text"
-            placeholder="Buscar por nome, região, NS..."
+            id="hm-admin-search"
+            type="search"
+            placeholder="Buscar por nome, região, NS…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+            className="h-11 w-full rounded-full border border-slate-200 bg-white pl-10 pr-4 text-base text-slate-900 shadow-sm transition-[border-color,box-shadow] placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
           />
         </div>
       </div>

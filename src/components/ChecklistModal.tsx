@@ -1,353 +1,340 @@
-import React, { useState } from 'react';
-import { Machine, ChecklistRecord } from '../types';
-import { X, FileCheck, Camera, Check, AlertTriangle, ShieldCheck, Upload, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Machine, ChecklistRecord, UserAgent } from '../types';
+import { FileCheck, Camera, Check, AlertTriangle, ShieldCheck, Loader2 } from 'lucide-react';
 import { SignaturePad } from './SignaturePad';
-import { motion } from 'motion/react';
+import { ModalShell, campoCls, rotuloCls, btnPrimario, btnSecundario } from './ModalShell';
 
 interface ChecklistModalProps {
   isOpen: boolean;
   onClose: () => void;
   machines: Machine[];
-  onSaveChecklist: (checklist: ChecklistRecord) => void;
+  currentUser: UserAgent;
+  /** Devolve true quando o laudo foi gravado no sistema. */
+  onSaveChecklist: (checklist: ChecklistRecord) => Promise<boolean> | boolean;
 }
 
-export const ChecklistModal: React.FC<ChecklistModalProps> = ({
-  isOpen,
-  onClose,
-  machines,
-  onSaveChecklist,
-}) => {
-  const [merchantName, setMerchantName] = useState('Padaria e Confeitaria Central Ltda');
-  const [cnpj, setCnpj] = useState('12.345.678/0001-90');
-  const [selectedMachineSerial, setSelectedMachineSerial] = useState(machines[0]?.serialNumber || 'STN-9982301-A');
-  const [machineCondition, setMachineCondition] = useState<'NOVO' | 'BOM_ESTADO' | 'DANIFICADO' | 'IRREGULAR'>('BOM_ESTADO');
+type Condicao = ChecklistRecord['machineCondition'];
+type TipoDano = NonNullable<ChecklistRecord['damageDetails']>['type'];
+type Gravidade = NonNullable<ChecklistRecord['damageDetails']>['severity'];
 
-  // Conditional Damage fields
-  const [damageType, setDamageType] = useState<'TELA_QUEBRADA' | 'BOBINA_PRESA' | 'DEFEITO_CABO' | 'TAMPER_VIOLADO' | 'OUTROS'>('TELA_QUEBRADA');
-  const [damageSeverity, setDamageSeverity] = useState<'ALTA' | 'MEDIA' | 'BAIXA'>('MEDIA');
-  const [damageDescription, setDamageDescription] = useState('');
-  const [simulatedPhotoUrl, setSimulatedPhotoUrl] = useState('');
+const CONDICOES: { id: Condicao; label: string }[] = [
+  { id: 'NOVO', label: 'Nova' },
+  { id: 'BOM_ESTADO', label: 'Bom estado' },
+  { id: 'DANIFICADO', label: 'Danificada' },
+  { id: 'IRREGULAR', label: 'Irregular' },
+];
 
-  // Conditional Test fields
-  const [testTransactionPassed, setTestTransactionPassed] = useState(true);
-  const [coilCheckPassed, setCoilCheckPassed] = useState(true);
-  const [signalStrengthPercent, setSignalStrengthPercent] = useState(92);
+/** CPF (11 dígitos) ou CNPJ (14), com máscara enquanto digita. */
+const mascaraDoc = (texto: string) => {
+  const d = texto.replace(/\D/g, '').slice(0, 14);
+  if (d.length <= 11) {
+    return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2');
+  }
+  return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+};
 
-  const [signatureUrl, setSignatureUrl] = useState('');
-  const [success, setSuccess] = useState(false);
+/** Reduz a foto (lado maior de 960 px, JPEG) para não pesar no banco nem na rede móvel. */
+const reduzirFoto = (arquivo: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const escala = Math.min(1, 960 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * escala);
+      canvas.height = Math.round(img.height * escala);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        return reject(new Error('canvas'));
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('imagem'));
+    };
+    img.src = url;
+  });
+
+const Escolha: React.FC<{ label: string; marcado: boolean | null; onChange: (v: boolean) => void }> = ({ label, marcado, onChange }) => (
+  <div className="rounded-xl border border-slate-200 bg-white p-3">
+    <p className="mb-2 text-sm font-semibold text-slate-900">{label}</p>
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2">
+      {[{ v: true, t: 'Sim, OK' }, { v: false, t: 'Não' }].map((o) => (
+        <button
+          key={String(o.v)}
+          type="button"
+          role="radio"
+          aria-checked={marcado === o.v}
+          onClick={() => onChange(o.v)}
+          className={`min-h-[44px] rounded-full border text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+            marcado === o.v ? (o.v ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
+          }`}
+        >
+          {o.t}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+export const ChecklistModal: React.FC<ChecklistModalProps> = ({ isOpen, onClose, machines, currentUser, onSaveChecklist }) => {
+  const [merchantName, setMerchantName] = useState('');
+  const [documento, setDocumento] = useState('');
+  const [serial, setSerial] = useState('');
+  const [condicao, setCondicao] = useState<Condicao>('BOM_ESTADO');
+  const [tipoDano, setTipoDano] = useState<TipoDano>('TELA_QUEBRADA');
+  const [gravidade, setGravidade] = useState<Gravidade>('MEDIA');
+  const [descricao, setDescricao] = useState('');
+  const [foto, setFoto] = useState('');
+  const [fotoErro, setFotoErro] = useState('');
+  const [transacaoOk, setTransacaoOk] = useState<boolean | null>(null);
+  const [bobinaOk, setBobinaOk] = useState<boolean | null>(null);
+  const [sinal, setSinal] = useState<number | null>(null);
+  const [assinatura, setAssinatura] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [sucesso, setSucesso] = useState(false);
+
+  // Cada abertura começa em branco: nada de cliente, CNPJ ou testes pré-preenchidos
+  useEffect(() => {
+    if (!isOpen) return;
+    setMerchantName('');
+    setDocumento('');
+    setSerial('');
+    setCondicao('BOM_ESTADO');
+    setTipoDano('TELA_QUEBRADA');
+    setGravidade('MEDIA');
+    setDescricao('');
+    setFoto('');
+    setFotoErro('');
+    setTransacaoOk(null);
+    setBobinaOk(null);
+    setSinal(null);
+    setAssinatura('');
+    setErro('');
+    setEnviando(false);
+    setSucesso(false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSimulatePhotoUpload = () => {
-    // Sample Stone defective POS image
-    setSimulatedPhotoUrl(
-      'https://images.unsplash.com/photo-1556742049-0a670f4a458d?w=400&auto=format&fit=crop&q=80'
-    );
+  const comDano = condicao === 'DANIFICADO' || condicao === 'IRREGULAR';
+  const minhas = machines.filter((m) => m.currentCustodyId === currentUser.id);
+  const outras = machines.filter((m) => m.currentCustodyId !== currentUser.id);
+  const opcao = (m: Machine) => (
+    <option key={m.id} value={m.serialNumber}>
+      {m.model} · NS {m.serialNumber}
+    </option>
+  );
+
+  const aoEscolherFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    setFotoErro('');
+    try {
+      setFoto(await reduzirFoto(arquivo));
+    } catch {
+      setFotoErro('Não foi possível ler essa foto. Tente tirar outra.');
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErro('');
+    const digitos = documento.replace(/\D/g, '');
+    if (merchantName.trim().length < 2) return setErro('Informe o nome do estabelecimento.');
+    if (digitos.length !== 11 && digitos.length !== 14) return setErro('Informe o CNPJ (14 dígitos) ou CPF (11 dígitos) completo.');
+    if (!serial) return setErro('Escolha a máquina vistoriada.');
+    if (comDano && descricao.trim().length < 5) return setErro('Descreva o problema encontrado.');
+    if (!comDano) {
+      if (transacaoOk === null || bobinaOk === null) return setErro('Responda os testes de instalação.');
+      if (sinal === null) return setErro('Informe o nível de sinal de rede.');
+    }
 
-    const selectedMachine = machines.find((m) => m.serialNumber === selectedMachineSerial);
+    const maquina = machines.find((m) => m.serialNumber === serial);
+    const testesPassaram = !comDano && transacaoOk === true && bobinaOk === true;
 
-    const isDamaged = machineCondition === 'DANIFICADO' || machineCondition === 'IRREGULAR';
-
-    const newRecord: ChecklistRecord = {
-      id: `CHK-${Math.floor(100 + Math.random() * 900)}`,
-      merchantName,
-      cnpj,
-      machineSerial: selectedMachineSerial,
-      machineModel: selectedMachine?.model || 'Stone Smart S920',
-      agentId: 'AGT-001',
-      agentName: 'Carlos Silva',
+    const registro: ChecklistRecord = {
+      id: `CHK-${Date.now().toString(36).toUpperCase()}`,
+      merchantName: merchantName.trim(),
+      cnpj: documento,
+      machineSerial: serial,
+      machineModel: maquina?.model ?? '',
+      agentId: currentUser.id,
+      agentName: currentUser.name,
       timestamp: new Date().toISOString(),
-      machineCondition,
-      damageDetails: isDamaged
-        ? {
-            type: damageType,
-            severity: damageSeverity,
-            description: damageDescription || 'Irregularidade constatada durante a vistoria do equipamento em campo.',
-            photoUrl: simulatedPhotoUrl,
-          }
-        : undefined,
-      installationTests: !isDamaged
-        ? {
-            testTransactionPassed,
-            coilCheckPassed,
-            signalStrengthPercent,
-          }
-        : undefined,
-      signatureUrl,
-      status: isDamaged ? 'COM_RESSALVAS' : 'APROVADO',
+      machineCondition: condicao,
+      damageDetails: comDano ? { type: tipoDano, severity: gravidade, description: descricao.trim(), photoUrl: foto || undefined } : undefined,
+      installationTests: !comDano ? { testTransactionPassed: transacaoOk === true, coilCheckPassed: bobinaOk === true, signalStrengthPercent: sinal ?? 0 } : undefined,
+      signatureUrl: assinatura,
+      // Só é aprovado quando está sem dano E os testes passaram
+      status: testesPassaram ? 'APROVADO' : 'COM_RESSALVAS',
     };
 
-    onSaveChecklist(newRecord);
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      onClose();
-    }, 1800);
+    setEnviando(true);
+    try {
+      const ok = await onSaveChecklist(registro);
+      if (!ok) throw new Error('falhou');
+      setSucesso(true);
+      setTimeout(onClose, 1800);
+    } catch {
+      setErro('Não foi possível salvar o laudo. Confira a conexão e tente de novo.');
+    } finally {
+      setEnviando(false);
+    }
   };
 
+  const bloco = 'space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4';
+  const tituloBloco = 'text-sm font-extrabold text-emerald-700';
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[90vh]"
-      >
-        {/* Header */}
-        <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2.5 text-slate-900">
-            <div className="p-2 bg-emerald-100 rounded-xl text-emerald-700">
-              <FileCheck className="w-5 h-5" />
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Checklist operacional" subtitle="Instalação e vistoria de campo" icon={<FileCheck className="h-5 w-5" />} size="lg">
+      {sucesso ? (
+        <div role="status" className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white">
+            <Check className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <p className="text-base font-bold text-slate-900">Laudo registrado!</p>
+          <p className="text-xs text-slate-500">O checklist ficou associado à máquina e disponível no sistema.</p>
+        </div>
+      ) : (
+        <form onSubmit={salvar} noValidate className="space-y-5">
+          <section className={bloco} aria-labelledby="hm-ck-1">
+            <h4 id="hm-ck-1" className={tituloBloco}>1. Estabelecimento e máquina</h4>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="hm-ck-nome" className={rotuloCls}>Nome do estabelecimento</label>
+                <input id="hm-ck-nome" type="text" value={merchantName} onChange={(e) => setMerchantName(e.target.value)} autoComplete="off" className={campoCls} />
+              </div>
+              <div>
+                <label htmlFor="hm-ck-doc" className={rotuloCls}>CNPJ ou CPF</label>
+                <input id="hm-ck-doc" type="text" inputMode="numeric" value={documento} onChange={(e) => setDocumento(mascaraDoc(e.target.value))} placeholder="Só os números" autoComplete="off" className={`${campoCls} font-mono`} />
+              </div>
             </div>
             <div>
-              <h3 className="font-extrabold text-base tracking-tight">Checklist Operacional de Campo</h3>
-              <p className="text-xs text-slate-500">Formulário dinâmico de instalação & vistoria</p>
+              <label htmlFor="hm-ck-maq" className={rotuloCls}>Máquina (POS)</label>
+              <select id="hm-ck-maq" value={serial} onChange={(e) => setSerial(e.target.value)} className={campoCls}>
+                <option value="">Selecione a máquina…</option>
+                {minhas.length > 0 && <optgroup label="Com você">{minhas.map(opcao)}</optgroup>}
+                {outras.length > 0 && <optgroup label="Outras máquinas">{outras.map(opcao)}</optgroup>}
+              </select>
             </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+          </section>
 
-        {/* Content Body */}
-        <div className="p-5 flex-1 overflow-y-auto">
-          {success ? (
-            <div className="p-6 bg-emerald-50 border border-emerald-300 rounded-xl text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto font-bold">
-                <Check className="w-7 h-7" />
-              </div>
-              <p className="text-base font-bold text-slate-900">Checklist Registrado com Sucesso!</p>
-              <p className="text-xs text-slate-500">Laudo técnico associado ao terminal e disponível no sistema.</p>
+          <section className={bloco} aria-labelledby="hm-ck-2">
+            <h4 id="hm-ck-2" className={tituloBloco}>2. Condição física da máquina</h4>
+            <div role="radiogroup" aria-labelledby="hm-ck-2" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CONDICOES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={condicao === c.id}
+                  onClick={() => setCondicao(c.id)}
+                  className={`min-h-[48px] rounded-full border px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                    condicao === c.id ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              {/* Merchant Details */}
-              <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                <h4 className="font-extrabold text-xs uppercase tracking-wider text-emerald-700">
-                  1. Dados do Estabelecimento & Equipamento
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-slate-500 mb-1 font-medium">Nome do Estabelecimento</label>
-                    <input
-                      type="text"
-                      value={merchantName}
-                      onChange={(e) => setMerchantName(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-500 mb-1 font-medium">CNPJ</label>
-                    <input
-                      type="text"
-                      value={cnpj}
-                      onChange={(e) => setCnpj(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
-                      required
-                    />
-                  </div>
-                </div>
+          </section>
 
+          {comDano ? (
+            <section className="space-y-4 rounded-2xl border border-red-200 bg-red-50 p-4" aria-labelledby="hm-ck-dano">
+              <h4 id="hm-ck-dano" className="flex items-center gap-2 text-sm font-extrabold text-red-700">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Detalhes do dano ou irregularidade
+              </h4>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-slate-500 mb-1 font-medium">Selecione o POS / Máquina</label>
-                  <select
-                    value={selectedMachineSerial}
-                    onChange={(e) => setSelectedMachineSerial(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
-                  >
-                    {machines.map((m) => (
-                      <option key={m.id} value={m.serialNumber}>
-                        {m.model} - NS: {m.serialNumber} ({m.status})
-                      </option>
-                    ))}
+                  <label htmlFor="hm-ck-tipo" className={rotuloCls}>Tipo de dano</label>
+                  <select id="hm-ck-tipo" value={tipoDano} onChange={(e) => setTipoDano(e.target.value as TipoDano)} className={campoCls}>
+                    <option value="TELA_QUEBRADA">Tela quebrada ou trincada</option>
+                    <option value="BOBINA_PRESA">Bobina de impressão presa</option>
+                    <option value="DEFEITO_CABO">Cabo ou conector com defeito</option>
+                    <option value="TAMPER_VIOLADO">Lacre de segurança (tamper) violado</option>
+                    <option value="OUTROS">Outros defeitos físicos</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="hm-ck-grav" className={rotuloCls}>Gravidade</label>
+                  <select id="hm-ck-grav" value={gravidade} onChange={(e) => setGravidade(e.target.value as Gravidade)} className={campoCls}>
+                    <option value="ALTA">Alta (não funciona)</option>
+                    <option value="MEDIA">Média (funciona em parte)</option>
+                    <option value="BAIXA">Baixa (estético)</option>
                   </select>
                 </div>
               </div>
-
-              {/* Condition Choice */}
-              <div className="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                <h4 className="font-extrabold text-emerald-700 text-xs uppercase tracking-wider">
-                  2. Condição Física do Equipamento
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {(['NOVO', 'BOM_ESTADO', 'DANIFICADO', 'IRREGULAR'] as const).map((cond) => (
-                    <button
-                      type="button"
-                      key={cond}
-                      onClick={() => setMachineCondition(cond)}
-                      className={`p-2 rounded-xl font-bold border text-center transition-all ${
-                        machineCondition === cond
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:text-slate-900'
-                      }`}
-                    >
-                      {cond === 'NOVO'
-                        ? 'Novo'
-                        : cond === 'BOM_ESTADO'
-                        ? 'Bom Estado'
-                        : cond === 'DANIFICADO'
-                        ? 'Danificado'
-                        : 'Irregular'}
-                    </button>
-                  ))}
-                </div>
+              <div>
+                <label htmlFor="hm-ck-desc" className={rotuloCls}>O que foi encontrado</label>
+                <textarea id="hm-ck-desc" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Descreva a falha ou avaria…" className={`${campoCls} resize-y`} />
               </div>
 
-              {/* Conditional Fields: If Damaged or Irregular */}
-              {(machineCondition === 'DANIFICADO' || machineCondition === 'IRREGULAR') && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-xl space-y-3">
-                  <div className="flex items-center gap-2 text-red-600 font-extrabold text-xs uppercase tracking-wider">
-                    <AlertTriangle className="w-4 h-4" />
-                    <span>Detalhes do Dano / Irregularidade</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-slate-600 mb-1 font-medium">Tipo de Dano</label>
-                      <select
-                        value={damageType}
-                        onChange={(e) => setDamageType(e.target.value as any)}
-                        className="w-full bg-white border border-red-200 rounded-xl p-2 text-slate-900 focus:outline-none"
-                      >
-                        <option value="TELA_QUEBRADA">Tela Quebrada / Trincada</option>
-                        <option value="BOBINA_PRESA">Bobina de Impressão Presa</option>
-                        <option value="DEFEITO_CABO">Cabo / Conector com Defeito</option>
-                        <option value="TAMPER_VIOLADO">Lacre de Segurança (Tamper) Violado</option>
-                        <option value="OUTROS">Outros Defeitos Físicos</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-slate-600 mb-1 font-medium">Gravidade</label>
-                      <select
-                        value={damageSeverity}
-                        onChange={(e) => setDamageSeverity(e.target.value as any)}
-                        className="w-full bg-white border border-red-200 rounded-xl p-2 text-slate-900 focus:outline-none"
-                      >
-                        <option value="ALTA">Alta (Inoperante)</option>
-                        <option value="MEDIA">Média (Parcial)</option>
-                        <option value="BAIXA">Baixa (Estético)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-600 mb-1 font-medium">Descrição Detalhada do Problema</label>
-                    <textarea
-                      rows={2}
-                      value={damageDescription}
-                      onChange={(e) => setDamageDescription(e.target.value)}
-                      placeholder="Descreva a falha ou avaria encontrada..."
-                      className="w-full bg-white border border-red-200 rounded-xl p-2 text-slate-900 focus:outline-none placeholder-slate-400"
-                    />
-                  </div>
-
-                  {/* Photo Upload Simulation */}
-                  <div>
-                    <label className="block text-slate-600 mb-1 font-medium">Upload de Foto Evidência</label>
-                    {simulatedPhotoUrl ? (
-                      <div className="relative w-full h-28 bg-slate-900 rounded-xl overflow-hidden border border-red-300">
-                        <img src={simulatedPhotoUrl} alt="Avaria" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setSimulatedPhotoUrl('')}
-                          className="absolute top-2 right-2 bg-red-600 text-white p-1 rounded-lg text-[10px]"
-                        >
-                          Remover
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleSimulatePhotoUpload}
-                        className="w-full py-3 bg-white hover:bg-slate-50 border border-dashed border-red-300 rounded-xl flex items-center justify-center gap-2 text-red-600 font-bold transition-all"
-                      >
-                        <Camera className="w-4 h-4" />
-                        <span>Simular Captura de Foto Evidência</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Conditional Fields: If Normal / New */}
-              {(machineCondition === 'NOVO' || machineCondition === 'BOM_ESTADO') && (
-                <div className="p-4 bg-slate-50 border border-emerald-300 rounded-xl space-y-3">
-                  <h4 className="font-extrabold text-emerald-700 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4" />
-                    Testes de Instalação e Conectividade
-                  </h4>
-
+              <div>
+                <p className={rotuloCls}>Foto da evidência</p>
+                {foto ? (
                   <div className="space-y-2">
-                    <label className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 cursor-pointer">
-                      <span className="text-slate-900 font-medium">Teste de Transação R$ 1,00 Aprovado</span>
-                      <input
-                        type="checkbox"
-                        checked={testTransactionPassed}
-                        onChange={(e) => setTestTransactionPassed(e.target.checked)}
-                        className="w-4 h-4 accent-emerald-600"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 cursor-pointer">
-                      <span className="text-slate-900 font-medium">Impressão do Comprovante (Bobina) OK</span>
-                      <input
-                        type="checkbox"
-                        checked={coilCheckPassed}
-                        onChange={(e) => setCoilCheckPassed(e.target.checked)}
-                        className="w-4 h-4 accent-emerald-600"
-                      />
-                    </label>
-
-                    <div className="p-2 bg-white rounded-xl border border-slate-200 space-y-1">
-                      <div className="flex justify-between text-slate-900 font-medium">
-                        <span>Nível do Sinal de Rede (4G)</span>
-                        <span className="text-emerald-700 font-bold">{signalStrengthPercent}%</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="20"
-                        max="100"
-                        value={signalStrengthPercent}
-                        onChange={(e) => setSignalStrengthPercent(Number(e.target.value))}
-                        className="w-full accent-emerald-600"
-                      />
+                    <img src={foto} alt="Foto da avaria registrada" className="h-44 w-full rounded-xl border border-red-200 object-cover" />
+                    <div className="flex gap-2">
+                      <label htmlFor="hm-ck-foto" className="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50">
+                        <Camera className="h-4 w-4" aria-hidden="true" /> Trocar foto
+                      </label>
+                      <button type="button" onClick={() => setFoto('')} className="min-h-[44px] flex-1 rounded-full border border-red-300 bg-white text-sm font-bold text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
+                        Remover
+                      </button>
                     </div>
                   </div>
-                </div>
-              )}
-
-              {/* Signature Component */}
-              <SignaturePad onSave={(url) => setSignatureUrl(url)} label="3. Assinatura do Responsável no Local" />
-
-              {/* Form Buttons */}
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl border border-slate-200 transition-all"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 rounded-xl shadow-md transition-all"
-                >
-                  Finalizar Laudo
-                </button>
+                ) : (
+                  <label htmlFor="hm-ck-foto" className="flex min-h-[56px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-red-300 bg-white text-sm font-bold text-red-600 transition-colors hover:bg-red-50/50 focus-within:ring-2 focus-within:ring-red-500">
+                    <Camera className="h-4 w-4" aria-hidden="true" /> Tirar ou escolher foto
+                  </label>
+                )}
+                <input id="hm-ck-foto" type="file" accept="image/*" capture="environment" onChange={aoEscolherFoto} className="sr-only" />
+                {fotoErro && <p role="alert" className="mt-1.5 text-xs text-red-700">{fotoErro}</p>}
+                <p className="mt-1.5 text-xs text-slate-500">Opcional, mas ajuda muito na análise da manutenção.</p>
               </div>
-            </form>
+            </section>
+          ) : (
+            <section className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4" aria-labelledby="hm-ck-testes">
+              <h4 id="hm-ck-testes" className="flex items-center gap-2 text-sm font-extrabold text-emerald-700">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Testes de instalação e conectividade
+              </h4>
+              <Escolha label="Transação de teste de R$ 1,00 aprovada?" marcado={transacaoOk} onChange={setTransacaoOk} />
+              <Escolha label="Impressão do comprovante (bobina) OK?" marcado={bobinaOk} onChange={setBobinaOk} />
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-900">
+                  <label htmlFor="hm-ck-sinal">Nível do sinal de rede (4G)</label>
+                  <span className={`font-mono font-bold tabular-nums ${sinal === null ? 'text-slate-400' : 'text-emerald-700'}`}>{sinal === null ? 'Não informado' : `${sinal}%`}</span>
+                </div>
+                <input id="hm-ck-sinal" type="range" min={0} max={100} step={5} value={sinal ?? 50} onChange={(e) => setSinal(Number(e.target.value))} onPointerDown={() => sinal === null && setSinal(50)} className="h-8 w-full accent-emerald-600" />
+                <p className="mt-1 text-xs text-slate-500">Arraste para informar o sinal medido no local.</p>
+              </div>
+            </section>
           )}
-        </div>
-      </motion.div>
-    </div>
+
+          <SignaturePad onSave={(url) => setAssinatura(url)} label="3. Assinatura do responsável no local" />
+
+          {erro && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {erro}
+            </p>
+          )}
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <button type="button" onClick={onClose} className={btnSecundario}>Cancelar</button>
+            <button type="submit" disabled={enviando} className={btnPrimario}>
+              {enviando && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {enviando ? 'Salvando…' : 'Finalizar laudo'}
+            </button>
+          </div>
+        </form>
+      )}
+    </ModalShell>
   );
 };

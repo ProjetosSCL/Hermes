@@ -1,11 +1,135 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Lock, Mail, Sparkles, AlertCircle } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { DeliveryLogo } from './DeliveryLogo';
 import { signIn } from '../services/api';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
 }
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+const DISPLAY = '"ABC Gravity", "Roobert", system-ui, sans-serif';
+const SANS = '"Roobert", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const GRAIN =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
+/* Rotas da malha logística (viewBox 900 x 900). As três primeiras são as
+   rotas ativas (verde); as demais são só a malha de fundo. */
+const ROUTES_ACTIVE = [
+  'M300 200 C 380 200, 450 330, 560 330', // Estoque -> Em trânsito
+  'M560 330 C 650 330, 700 200, 780 200', // Em trânsito -> Produção
+  'M560 330 C 600 430, 640 520, 700 520', // Em trânsito -> Manutenção
+];
+const ROUTES_MESH = [
+  'M300 200 C 340 160, 390 140, 430 130',
+  'M430 130 C 500 110, 570 110, 640 120',
+  'M640 120 C 700 125, 740 160, 780 200',
+  'M300 200 C 290 260, 290 320, 300 380',
+  'M300 380 C 350 420, 400 440, 440 460',
+  'M440 460 C 490 440, 530 380, 560 330',
+  'M560 330 C 660 340, 770 360, 840 400',
+  'M840 400 C 810 450, 760 490, 700 520',
+];
+
+const HUBS = [
+  { x: 300, y: 200, label: '01  Estoque', dx: -14, dy: -26, anchor: 'start' as const },
+  { x: 560, y: 330, label: '02  Em trânsito', dx: 0, dy: -30, anchor: 'middle' as const },
+  { x: 780, y: 200, label: '03  Produção', dx: 0, dy: -26, anchor: 'middle' as const },
+  { x: 700, y: 520, label: '04  Manutenção', dx: 26, dy: 4, anchor: 'start' as const },
+];
+const SMALL_NODES = [
+  [430, 130], [640, 120], [300, 380], [440, 460], [840, 400],
+];
+
+const RouteMap: React.FC<{ reduce: boolean }> = ({ reduce }) => (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 900 900"
+    preserveAspectRatio="xMaxYMin slice"
+    className="absolute right-0 top-[4.5rem] h-[13.5rem] w-[130%] lg:inset-0 lg:top-0 lg:h-full lg:w-full max-lg:[mask-image:linear-gradient(to_bottom,#000_60%,transparent)]"
+  >
+    <defs>
+      <pattern id="hm-dots" width="30" height="30" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="1" r="1" fill="#fff" fillOpacity=".16" />
+      </pattern>
+      <radialGradient id="hm-fade" cx="62%" cy="38%" r="55%">
+        <stop offset="0" stopColor="#fff" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0" />
+      </radialGradient>
+      <mask id="hm-mask">
+        <rect width="900" height="900" fill="url(#hm-fade)" />
+      </mask>
+    </defs>
+
+    <rect width="900" height="900" fill="url(#hm-dots)" mask="url(#hm-mask)" />
+
+    <g fill="none" stroke="#fff" strokeOpacity=".12" strokeWidth="1.2" strokeLinecap="round">
+      {ROUTES_MESH.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </g>
+
+    <g fill="none" stroke="#00D700" strokeWidth="2" strokeLinecap="round">
+      {ROUTES_ACTIVE.map((d, i) => (
+        <motion.path
+          key={d}
+          d={d}
+          strokeOpacity={0.85}
+          initial={reduce ? false : { pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 1.6, delay: 0.5 + i * 0.25, ease: EASE }}
+        />
+      ))}
+    </g>
+
+    {SMALL_NODES.map(([x, y]) => (
+      <circle key={`${x}-${y}`} cx={x} cy={y} r="3" fill="#fff" fillOpacity=".35" />
+    ))}
+
+    {HUBS.map((h, i) => (
+      <motion.g
+        key={h.label}
+        initial={reduce ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.6 + i * 0.25, ease: EASE }}
+      >
+        <circle cx={h.x} cy={h.y} r="15" fill="none" stroke="#00D700" strokeOpacity=".35" />
+        <circle cx={h.x} cy={h.y} r="5.5" fill="#00D700" />
+        <text
+          x={h.x + h.dx}
+          y={h.y + h.dy}
+          textAnchor={h.anchor}
+          className="max-sm:hidden"
+          fill="#fff"
+          fillOpacity=".6"
+          fontSize="11"
+          letterSpacing="2.4"
+          style={{ fontFamily: SANS, textTransform: 'uppercase' }}
+        >
+          {h.label}
+        </text>
+      </motion.g>
+    ))}
+
+    {/* Pacotes em movimento: só quando o usuário não pediu menos animação */}
+    {!reduce &&
+      ROUTES_ACTIVE.map((d, i) => (
+        <circle key={`pkt-${i}`} r="4" fill="#fff">
+          <animateMotion
+            dur={`${8 + i * 3}s`}
+            begin={`${2.2 + i * 1.4}s`}
+            repeatCount="indefinite"
+            path={d}
+            keyPoints="0;1"
+            keyTimes="0;1"
+            calcMode="linear"
+          />
+        </circle>
+      ))}
+  </svg>
+);
 
 /**
  * Tela de login real: autentica contra o Supabase Auth (e-mail + senha).
@@ -15,8 +139,10 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const reduce = !!useReducedMotion();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,94 +164,209 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
+  const rise = (delay: number) => ({
+    initial: reduce ? false : { opacity: 0, y: 24, filter: 'blur(8px)' },
+    animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+    transition: { duration: 0.9, delay, ease: EASE },
+  });
+
+  const inputClass =
+    'h-12 w-full rounded-[14px] border border-white/10 bg-white/[0.05] px-4 text-base text-white ' +
+    'placeholder:text-white/30 transition-[border-color,box-shadow,background-color] duration-200 ' +
+    'hover:border-white/20 focus:border-[#00D700] focus:bg-white/[0.07] focus:outline-none ' +
+    'focus:shadow-[0_0_0_3px_rgba(0,215,0,0.18)]';
+
+  const labelClass = 'mb-2 block text-[11px] font-medium uppercase tracking-[0.16em] text-white/60';
+
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-between relative overflow-hidden font-sans">
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-emerald-600/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-teal-600/15 rounded-full blur-3xl pointer-events-none" />
+    <div
+      className="hm-login relative min-h-screen overflow-x-clip bg-[#070C07] text-white lg:grid lg:grid-cols-[1.25fr_1fr]"
+      style={{ minHeight: '100dvh', fontFamily: SANS }}
+    >
+      <style>{`
+        .hm-login ::selection{background:rgba(0,215,0,.3);color:#fff}
+        .hm-login input:-webkit-autofill,
+        .hm-login input:-webkit-autofill:focus{
+          -webkit-text-fill-color:#fff;
+          caret-color:#fff;
+          box-shadow:0 0 0 1000px #101810 inset;
+          transition:background-color 9999s ease-out;
+        }
+      `}</style>
 
-      <header className="relative z-10 px-6 py-4 border-b border-slate-800 bg-slate-950/60 backdrop-blur-md flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      {/* ============ Painel de marca ============ */}
+      <section className="relative flex min-h-[26rem] flex-col justify-between overflow-hidden px-5 pb-10 pt-6 sm:px-10 sm:pt-8 lg:min-h-0 lg:px-14 lg:pb-14 lg:pt-10">
+        <RouteMap reduce={reduce} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#070C07] via-[#070C07]/70 to-transparent"
+        />
+
+        <motion.header {...rise(0)} className="relative z-10 flex items-center gap-3">
           <DeliveryLogo size="md" />
-          <div>
-            <h1 className="text-base font-extrabold text-white tracking-tight flex items-center gap-2">
-              Quero Stone Delivery
-              <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                Logística & Campo
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400">Portal de Conexão dos Agentes de Campo</p>
+          <div className="leading-tight">
+            <p className="text-[15px] font-medium tracking-[-0.01em]">Quero Stone Delivery</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-white/50">Hermes · Logística &amp; Campo</p>
           </div>
-        </div>
-      </header>
+        </motion.header>
 
-      <main className="relative z-10 max-w-md w-full mx-auto px-4 py-8 flex-1 flex flex-col items-center justify-center">
-        <div className="text-center max-w-2xl mb-8 space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-xs font-bold text-emerald-400">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Sistema Autenticado para Agentes e Administradores</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Conecte-se à Sua Conta de Trabalho
-          </h2>
-          <p className="text-sm text-slate-400">
-            Entre com o e-mail e senha cadastrados pelo administrador.
+        <div className="relative z-10 mt-56 lg:mt-0">
+          <h1
+            className="text-[clamp(2.5rem,5.6vw,5.5rem)] leading-[0.95] tracking-[-0.025em]"
+            style={{ fontFamily: DISPLAY, fontWeight: 400 }}
+          >
+            <span className="block overflow-hidden pb-[0.08em]">
+              <motion.span
+                className="block"
+                initial={reduce ? false : { y: '110%' }}
+                animate={{ y: 0 }}
+                transition={{ duration: 1, delay: 0.15, ease: EASE }}
+              >
+                Cada máquina,
+              </motion.span>
+            </span>
+            <span className="block overflow-hidden pb-[0.08em] text-white/45">
+              <motion.span
+                className="block"
+                initial={reduce ? false : { y: '110%' }}
+                animate={{ y: 0 }}
+                transition={{ duration: 1, delay: 0.3, ease: EASE }}
+              >
+                no lugar certo.
+              </motion.span>
+            </span>
+          </h1>
+
+          <motion.p {...rise(0.6)} className="mt-6 max-w-[28rem] text-[15px] leading-relaxed text-white/60 sm:text-base">
+            Rastreio de POS, frota e metas dos Angels em um só painel, do estoque ao atendimento em campo.
+          </motion.p>
+
+          <motion.ul
+            {...rise(0.8)}
+            className="mt-8 hidden flex-wrap items-center gap-x-4 gap-y-2 text-[11px] uppercase tracking-[0.18em] text-white/45 sm:flex"
+          >
+            {['Máquinas POS', 'Frota', 'SLA', 'Performance'].map((item, i) => (
+              <li key={item} className="flex items-center gap-4">
+                {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-white/25" />}
+                {item}
+              </li>
+            ))}
+          </motion.ul>
+        </div>
+      </section>
+
+      {/* ============ Painel do formulário ============ */}
+      <main className="relative flex items-center justify-center px-5 pb-10 pt-2 sm:px-10 lg:px-12 lg:py-14">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 hidden w-px bg-white/[0.07] lg:block"
+        />
+
+        <motion.section
+          {...rise(0.45)}
+          aria-labelledby="hm-login-title"
+          className="w-full max-w-[26.5rem] rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl sm:p-9"
+        >
+          <p className="mb-5 flex items-center gap-2.5 text-[11px] font-medium uppercase tracking-[0.18em] text-white/50">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#00D700]" />
+            Acesso restrito
           </p>
-        </div>
+          <h2
+            id="hm-login-title"
+            className="text-[2.5rem] leading-none tracking-[-0.03em]"
+            style={{ fontFamily: DISPLAY, fontWeight: 400 }}
+          >
+            Entrar
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-white/55">
+            Use o e-mail e a senha cadastrados pelo administrador.
+          </p>
 
-        <div className="w-full bg-slate-950/80 border border-slate-800 rounded-3xl p-6 shadow-2xl backdrop-blur-xl">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             {errorMessage && (
-              <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-xl font-bold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <div
+                role="alert"
+                className="flex items-center gap-2.5 rounded-[14px] border border-red-400/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-200"
+              >
+                <AlertCircle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
                 {errorMessage}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">E-mail</label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="seu.email@empresa.com.br"
-                  autoComplete="username"
-                  className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-all"
-                />
-              </div>
+              <label htmlFor="hm-email" className={labelClass}>
+                E-mail
+              </label>
+              <input
+                id="hm-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu.email@empresa.com.br"
+                autoComplete="username"
+                inputMode="email"
+                className={inputClass}
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">Senha</label>
+              <label htmlFor="hm-password" className={labelClass}>
+                Senha
+              </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
-                  type="password"
+                  id="hm-password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-all"
+                  className={`${inputClass} pr-12`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={showPassword}
+                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/45 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D700]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded-xl font-extrabold text-xs shadow-lg shadow-emerald-900/50 transition-all flex items-center justify-center gap-2"
+              className="group flex h-14 w-full items-center justify-between rounded-full bg-[#00D700] py-2 pl-7 pr-2 text-[15px] font-medium text-[#00240F] transition-[transform,box-shadow,opacity] duration-200 hover:shadow-[0_0_32px_rgba(0,215,0,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#070C07] active:scale-[0.98] disabled:opacity-70"
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>{isLoading ? 'Entrando...' : 'Entrar no Sistema'}</span>
+              <span>{isLoading ? 'Entrando…' : 'Entrar no sistema'}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00240F] text-[#00D700]">
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden="true" />
+                )}
+              </span>
             </button>
           </form>
-        </div>
+
+          <p className="mt-6 text-center text-xs leading-relaxed text-white/55">
+            Ainda não tem acesso? Peça o cadastro ao administrador da sua franquia.
+          </p>
+        </motion.section>
       </main>
 
-      <footer className="relative z-10 px-6 py-3 border-t border-slate-800 bg-slate-950/80 text-center text-slate-500 text-[11px]">
-        © 2026 Quero Stone Delivery • Logística & Atendimento de Campo
-      </footer>
+      <p className="relative z-10 px-5 pb-6 text-center text-[11px] text-white/50 lg:absolute lg:bottom-5 lg:left-14 lg:p-0 lg:text-left">
+        © 2026 Quero Stone Delivery • Logística &amp; Atendimento de Campo
+      </p>
+
+      {/* Grão: unifica as superfícies e evita banding */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 opacity-[0.06] mix-blend-overlay"
+        style={{ backgroundImage: GRAIN }}
+      />
     </div>
   );
 };

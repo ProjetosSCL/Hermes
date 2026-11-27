@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Database, Download, MessageCircle, Shirt, Target, TrendingUp, Clock, Users, DollarSign, AlertTriangle } from "lucide-react";
+import { Database, Download, MessageCircle, Shirt, Target, TrendingUp, Clock, Users, DollarSign, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import * as api from "../../../services/api";
 import { supabase } from "../../../services/supabaseClient";
 import { Franchise, UserAgent } from "../../../types";
@@ -101,6 +101,7 @@ const FranchiseAvatar: React.FC<{ name: string; url?: string; size?: number }> =
 
 export const PerformanceHistory2025: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [franchises, setFranchises] = useState<Franchise[]>([]);
@@ -118,6 +119,8 @@ export const PerformanceHistory2025: React.FC = () => {
   // ---- carga única dos dados
   useEffect(() => {
     let cancelado = false;
+    setLoading(true);
+    setErro(null);
     (async () => {
       try {
         let admin = false;
@@ -161,7 +164,7 @@ export const PerformanceHistory2025: React.FC = () => {
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [tentativa]);
 
   // ---- dados da franquia escolhida
   const franquiasOrdenadas = [...franchises].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -351,7 +354,7 @@ export const PerformanceHistory2025: React.FC = () => {
         </svg>
         <div className="flex flex-wrap items-center justify-center gap-4 mt-1">
           {series.map((s) => (
-            <span key={s.nome} className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
+            <span key={s.nome} className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
               <span className="w-2.5 h-2.5 rounded-full border-2" style={{ borderColor: s.cor }} /> {s.nome}
             </span>
           ))}
@@ -363,7 +366,7 @@ export const PerformanceHistory2025: React.FC = () => {
   const chipTma = (v: number | null, meta: number) => {
     if (v === null) return <span className="text-slate-300">—</span>;
     const cls = v <= meta ? "bg-emerald-100 text-emerald-700" : v <= meta * 1.15 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700";
-    return <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${cls}`}>{horas(v)}</span>;
+    return <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${cls}`}>{horas(v)}</span>;
   };
 
   const exportarCsv = () => {
@@ -380,8 +383,22 @@ export const PerformanceHistory2025: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return <p className="text-xs text-slate-500">Carregando histórico...</p>;
-  if (erro) return <p className="text-xs text-red-600">{erro}</p>;
+  if (loading)
+    return (
+      <p role="status" className="flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-sm font-medium text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        Carregando histórico…
+      </p>
+    );
+  if (erro)
+    return (
+      <div role="alert" className="space-y-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
+        <p className="text-sm text-red-700">{erro}</p>
+        <button type="button" onClick={() => setTentativa((n) => n + 1)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-600 px-6 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Tentar de novo
+        </button>
+      </div>
+    );
   if (franquiasOrdenadas.length === 0) return <p className="text-xs text-slate-500">Nenhuma franquia disponível para o seu perfil.</p>;
 
   const anoIni = frRows.length ? Math.min(...frRows.map((r) => r.year)) : null;
@@ -398,28 +415,25 @@ export const PerformanceHistory2025: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      {/* Título */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full uppercase">
-              <Database className="w-3 h-3" /> Dados do sistema Hermes
-            </span>
-            <span className="text-[11px] text-slate-400">Histórico Operacional ({anoIni ?? "—"} - {anoFim ?? "—"})</span>
-          </div>
-          <h2 className="text-2xl font-black text-white mt-2">Histórico Consolidado das Franquias</h2>
-          <p className="text-xs text-slate-400 mt-1.5">
-            Acompanhamento de séries temporais de chamados, prazos de atendimento (SLA/TMA) e produtividade por técnico,
-            direto do banco de dados do Hermes.
+          <p className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-700">
+            <span className="flex items-center gap-1.5"><Database className="h-3.5 w-3.5" aria-hidden="true" /> HERMES Performance · Histórico</span>
+            <span className="text-slate-500">{anoIni ?? "—"} a {anoFim ?? "—"}</span>
+          </p>
+          <h2 className="text-2xl tracking-tight text-slate-900 sm:text-3xl">Histórico consolidado das franquias</h2>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Séries de chamados, prazos de atendimento (SLA e TMA) e produtividade por técnico, direto do banco do Hermes.
           </p>
         </div>
-        <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-[11px] text-slate-300 max-w-xs">
-          Esta tela é só de consulta. Para corrigir um valor, use <b className="text-white">Remuneração Variável → Franquias & Rebate</b>.
-        </div>
+        <p className="max-w-xs rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-600 shadow-sm">
+          Esta tela é só de consulta. Para corrigir um valor, use <b className="text-slate-900">Remuneração Variável → Franquias &amp; Rebate</b>.
+        </p>
       </div>
 
       {/* Filtros */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-extrabold text-slate-500 flex items-center gap-1.5 uppercase">
             <Users className="w-3.5 h-3.5" /> Franquia:
@@ -428,7 +442,8 @@ export const PerformanceHistory2025: React.FC = () => {
             <button
               key={f.id}
               onClick={() => setFranchiseId(f.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold border ${
+              aria-pressed={f.id === franchiseId}
+              className={`flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-full text-xs font-extrabold border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                 f.id === franchiseId ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
               }`}
             >
@@ -438,18 +453,19 @@ export const PerformanceHistory2025: React.FC = () => {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <div className="bg-slate-100 rounded-xl p-1 flex gap-1">
+          <div className="bg-slate-100 rounded-full p-1 flex gap-1">
             {["TODOS", ...anos.map(String)].map((p) => (
               <button
                 key={p}
                 onClick={() => setPeriodo(p)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold ${periodo === p ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                aria-pressed={periodo === p}
+                className={`min-h-[40px] px-4 rounded-full text-xs font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${periodo === p ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
               >
                 {p}
               </button>
             ))}
           </div>
-          <button onClick={exportarCsv} className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11px] font-extrabold">
+          <button onClick={exportarCsv} className="flex min-h-[44px] items-center gap-1.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-extrabold">
             <Download className="w-3.5 h-3.5" /> Exportar CSV
           </button>
         </div>
@@ -463,7 +479,7 @@ export const PerformanceHistory2025: React.FC = () => {
               <p className="text-xs font-extrabold text-slate-800 uppercase flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-600" /> Green Angels alocados na franquia {franchise.name} (cadastro oficial)
               </p>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
                 {angelsCad.length} Green Angel(s) cadastrado(s)
               </span>
             </div>
@@ -484,13 +500,13 @@ export const PerformanceHistory2025: React.FC = () => {
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold text-slate-900 truncate">{a.name}</p>
-                      <p className="text-[10px] text-slate-500">{ufDe(franchise.cityRegion)} · {franchise.name}</p>
-                      <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
+                      <p className="text-[11px] text-slate-500">{ufDe(franchise.cityRegion)} · {franchise.name}</p>
+                      <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
                         <Shirt className="w-3 h-3" /> {epis}
                       </p>
                     </div>
                     {wa && (
-                      <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10px] font-extrabold">
+                      <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-extrabold">
                         <MessageCircle className="w-3 h-3" /> WhatsApp
                       </a>
                     )}
@@ -504,13 +520,13 @@ export const PerformanceHistory2025: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-extrabold text-slate-500 uppercase">Total de atendimentos</p>
+                <p className="text-[11px] font-extrabold text-slate-500 uppercase">Total de atendimentos</p>
                 <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><TrendingUp className="w-4 h-4" /></span>
               </div>
               <p className="mt-2 text-2xl font-black text-slate-900">
                 {inteiro(totalOs)} <span className="text-xs font-bold text-slate-500">OS Concluídas</span>
               </p>
-              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+              <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                 <span>Média Mensal: <b className="text-slate-700">{mediaMensal === null ? "—" : `${inteiro(Math.round(mediaMensal))} OS/mês`}</b></span>
                 <span className="font-bold">{periodo}</span>
               </div>
@@ -518,14 +534,14 @@ export const PerformanceHistory2025: React.FC = () => {
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-extrabold text-slate-500 uppercase">TMA médio Stone</p>
+                <p className="text-[11px] font-extrabold text-slate-500 uppercase">TMA médio Stone</p>
                 <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center"><Target className="w-4 h-4" /></span>
               </div>
               <p className="mt-2 text-2xl font-black text-slate-900">
                 {horas(tmaStoneMedio)}{" "}
                 <span className={`text-[11px] font-bold ${tmaStoneMedio !== null && tmaStoneMedio <= metaStone ? "text-emerald-600" : "text-red-600"}`}>Meta ≤ {dec(metaStone, 2)}h</span>
               </p>
-              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+              <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                 <span>TMA Ton: <b className="text-slate-700">{horas(tmaTonMedio)}</b></span>
                 <span>Ciclo: <b className="text-slate-700">{horas(cicloMedio)}</b></span>
               </div>
@@ -533,22 +549,22 @@ export const PerformanceHistory2025: React.FC = () => {
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-extrabold text-slate-500 uppercase">SLA médio Stone</p>
+                <p className="text-[11px] font-extrabold text-slate-500 uppercase">SLA médio Stone</p>
                 <span className="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center"><Clock className="w-4 h-4" /></span>
               </div>
               <p className="mt-2 text-2xl font-black text-slate-900">{pct(slaStoneMedio)}</p>
-              <div className="mt-2 text-[10px] text-slate-500">SLA Ton: <b className="text-slate-700">{pct(slaTonMedio)}</b></div>
+              <div className="mt-2 text-[11px] text-slate-500">SLA Ton: <b className="text-slate-700">{pct(slaTonMedio)}</b></div>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-extrabold text-slate-500 uppercase">Produção por técnico</p>
+                <p className="text-[11px] font-extrabold text-slate-500 uppercase">Produção por técnico</p>
                 <span className="w-7 h-7 rounded-lg bg-violet-100 text-violet-600 flex items-center justify-center"><Users className="w-4 h-4" /></span>
               </div>
               <p className="mt-2 text-2xl font-black text-slate-900">
                 {tecnicos.length} {tecnicos.length === 1 ? "Técnico" : "Técnicos"} <span className="text-xs font-bold text-slate-500">em campo</span>
               </p>
-              <div className="mt-2 grid grid-cols-2 gap-x-3 text-[10px] text-slate-500">
+              <div className="mt-2 grid grid-cols-2 gap-x-3 text-[11px] text-slate-500">
                 {tecnicos.map((t) => (
                   <span key={t.id} className="truncate">
                     {t.name}: <b className="text-slate-700">{inteiro(osDoTecnico(t.id))} OS</b>
@@ -572,17 +588,17 @@ export const PerformanceHistory2025: React.FC = () => {
                       <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-emerald-600" /> Evolução Mensal de Chamados (OS)</p>
                       <p className="text-[11px] text-slate-500">Volume acumulado e divisão por técnico na franquia {franchise.name}</p>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">{barras.length} meses</span>
+                    <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">{barras.length} meses</span>
                   </div>
                   <div className="mt-3">{barras.length > 0 ? renderBarras() : <p className="text-xs text-slate-400 py-10 text-center">Sem OS no período.</p>}</div>
                   <div className="flex flex-wrap items-center justify-center gap-4 mt-1">
                     {tecnicos.map((t, i) => (
-                      <span key={t.id} className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
+                      <span key={t.id} className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
                         <span className="w-2.5 h-2.5 rounded-sm" style={{ background: PALETA[i % PALETA.length] }} /> {t.name}
                       </span>
                     ))}
                     {temResto && (
-                      <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
                         <span className="w-2.5 h-2.5 rounded-sm" style={{ background: COR_SEM_DIVISAO }} /> Demais OS da franquia
                       </span>
                     )}
@@ -595,7 +611,7 @@ export const PerformanceHistory2025: React.FC = () => {
                       <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Target className="w-4 h-4 text-amber-500" /> Tendência de TMA e Ciclo de Triagem</p>
                       <p className="text-[11px] text-slate-500">Comparativo dos prazos com a meta (Meta ≤ {dec(metaStone, 2)}h Stone)</p>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap">Meta ≤ {dec(metaStone, 2)}h</span>
+                    <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap">Meta ≤ {dec(metaStone, 2)}h</span>
                   </div>
                   <div className="mt-3">{renderLinhas()}</div>
                 </div>
@@ -610,7 +626,7 @@ export const PerformanceHistory2025: React.FC = () => {
                       Ordens de serviço{isAdmin ? ", salário base lançado e variável a receber" : ""} por técnico no período
                     </p>
                   </div>
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">{angelsCad.length} Angels em operação</span>
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">{angelsCad.length} Angels em operação</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {angelsCad.map((a, i) => {
@@ -624,26 +640,26 @@ export const PerformanceHistory2025: React.FC = () => {
                           <span className="w-7 h-7 rounded-lg text-white text-[11px] font-black flex items-center justify-center" style={{ background: PALETA[i % PALETA.length] }}>A{i + 1}</span>
                           <div>
                             <p className="text-sm font-extrabold text-slate-900">{a.name}</p>
-                            <p className="text-[9px] font-bold text-slate-400 uppercase">Green Angel</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase">Green Angel</p>
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="bg-white border border-slate-200 rounded-xl px-3 py-2">
-                            <p className="text-[9px] font-bold text-slate-400 uppercase">OSs atendidas</p>
-                            <p className="text-lg font-black text-slate-900">{inteiro(os)} <span className="text-[10px] font-bold text-slate-500">OS</span></p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase">OSs atendidas</p>
+                            <p className="text-lg font-black text-slate-900">{inteiro(os)} <span className="text-[11px] font-bold text-slate-500">OS</span></p>
                           </div>
                           <div className="bg-white border border-slate-200 rounded-xl px-3 py-2">
-                            <p className="text-[9px] font-bold text-slate-400 uppercase">Média por mês</p>
-                            <p className="text-lg font-black text-slate-900">{meses > 0 ? inteiro(Math.round(os / meses)) : "—"} <span className="text-[10px] font-bold text-slate-500">OS</span></p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase">Média por mês</p>
+                            <p className="text-lg font-black text-slate-900">{meses > 0 ? inteiro(Math.round(os / meses)) : "—"} <span className="text-[11px] font-bold text-slate-500">OS</span></p>
                           </div>
                           {isAdmin && (
                             <>
                               <div className="bg-white border border-slate-200 rounded-xl px-3 py-2">
-                                <p className="text-[9px] font-bold text-slate-400 uppercase">Salário base lançado</p>
+                                <p className="text-[10px] font-bold text-slate-400 uppercase">Salário base lançado</p>
                                 <p className="text-sm font-black text-slate-900">{salario > 0 ? brl(salario) : "—"}</p>
                               </div>
                               <div className="bg-emerald-600 rounded-xl px-3 py-2 text-white">
-                                <p className="text-[9px] font-bold uppercase opacity-90 flex items-center justify-between">Variável a receber <DollarSign className="w-3 h-3" /></p>
+                                <p className="text-[10px] font-bold uppercase opacity-90 flex items-center justify-between">Variável a receber <DollarSign className="w-3 h-3" /></p>
                                 <p className="text-sm font-black">{brl(variavel)}</p>
                               </div>
                             </>
@@ -662,12 +678,12 @@ export const PerformanceHistory2025: React.FC = () => {
                     <p className="text-sm font-extrabold text-slate-900">Tabela Detalhada Mês a Mês — {franchise.name}</p>
                     <p className="text-[11px] text-slate-500">Registros históricos de atendimentos, SLA, TMA e rebate</p>
                   </div>
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">{rows.length} registros</span>
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">{rows.length} registros</span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="max-h-[34rem] overflow-auto rounded-xl border border-slate-100">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-[10px] font-extrabold text-slate-500 uppercase border-b border-slate-200 bg-slate-50">
+                    <thead className="sticky top-0 z-10">
+                      <tr className="text-[11px] font-extrabold text-slate-500 uppercase border-b border-slate-200 bg-slate-50">
                         <th className="py-2.5 px-2 text-left">Mês / Ano</th>
                         {tecnicos.map((t) => (
                           <th key={t.id} className="py-2.5 px-2 text-center">OS {t.name}</th>
@@ -724,12 +740,12 @@ export const PerformanceHistory2025: React.FC = () => {
                         Valores dos lançamentos salvos; nos meses sem lançamento, o variável é o calculado pelo sistema (marcado com *).
                       </p>
                     </div>
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Variável total: {brl(variavelTotal)}</span>
+                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Variável total: {brl(variavelTotal)}</span>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="max-h-[34rem] overflow-auto rounded-xl border border-slate-100">
                     <table className="w-full text-xs">
-                      <thead>
-                        <tr className="text-[10px] font-extrabold text-slate-500 uppercase border-b border-slate-200 bg-slate-50">
+                      <thead className="sticky top-0 z-10">
+                        <tr className="text-[11px] font-extrabold text-slate-500 uppercase border-b border-slate-200 bg-slate-50">
                           <th className="py-2.5 px-2 text-left">Mês / Ano</th>
                           <th className="py-2.5 px-2 text-left">Angel / Técnico</th>
                           <th className="py-2.5 px-2 text-right">OS atendidas</th>
@@ -751,7 +767,7 @@ export const PerformanceHistory2025: React.FC = () => {
                             <tr key={`${r.year}-${r.month}-${t.id}`} className="border-b border-slate-100">
                               <td className="py-2 px-2 font-bold text-slate-800 whitespace-nowrap">{MESES[r.month - 1]} / {r.year}</td>
                               <td className="py-2 px-2">
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md border" style={{ color: PALETA[idx % PALETA.length], borderColor: PALETA[idx % PALETA.length] }}>{t.name}</span>
+                                <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md border" style={{ color: PALETA[idx % PALETA.length], borderColor: PALETA[idx % PALETA.length] }}>{t.name}</span>
                               </td>
                               <td className="py-2 px-2 text-right font-mono font-bold">{os > 0 ? `${inteiro(os)} OS` : "-"}</td>
                               <td className="py-2 px-2 text-right font-mono">{rec && rec.baseSalary > 0 ? brl(rec.baseSalary) : "—"}</td>

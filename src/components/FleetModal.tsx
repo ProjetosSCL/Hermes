@@ -1,256 +1,222 @@
-import React, { useState } from 'react';
-import { Vehicle, FuelLog } from '../types';
-import { X, Fuel, Truck, AlertTriangle, Check, Calculator, Clock, DollarSign } from 'lucide-react';
-import { motion } from 'motion/react';
+import React, { useState, useEffect } from 'react';
+import { Vehicle, FuelLog, UserAgent } from '../types';
+import { Fuel, AlertTriangle, Check, Calculator, Loader2 } from 'lucide-react';
+import { ModalShell, campoCls, rotuloCls, btnPrimario, btnSecundario } from './ModalShell';
 
 interface FleetModalProps {
   isOpen: boolean;
   onClose: () => void;
   vehicles: Vehicle[];
   fuelLogs: FuelLog[];
-  onAddFuelLog: (log: FuelLog) => void;
+  currentUser: UserAgent;
+  /** Devolve true quando o abastecimento foi gravado no sistema. */
+  onAddFuelLog: (log: FuelLog) => Promise<boolean> | boolean;
 }
 
-export const FleetModal: React.FC<FleetModalProps> = ({
-  isOpen,
-  onClose,
-  vehicles,
-  fuelLogs,
-  onAddFuelLog,
-}) => {
-  const [selectedPlate, setSelectedPlate] = useState(vehicles[0]?.plate || 'STN-4020');
-  const [currentKm, setCurrentKm] = useState<number>(49150);
-  const [liters, setLiters] = useState<number>(30);
-  const [totalCostR$, setTotalCostR$] = useState<number>(180);
-  const [fuelType, setFuelType] = useState<'GASOLINA' | 'ETANOL' | 'DIESEL'>('GASOLINA');
-  const [gasStation, setGasStation] = useState('Posto Ipiranga Av. Paulista');
-  const [success, setSuccess] = useState(false);
+const num = (t: string) => {
+  const v = parseFloat(t.trim().replace(',', '.'));
+  return Number.isFinite(v) ? v : NaN;
+};
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dec = (v: number, c = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+
+export const FleetModal: React.FC<FleetModalProps> = ({ isOpen, onClose, vehicles, fuelLogs, currentUser, onAddFuelLog }) => {
+  const [placa, setPlaca] = useState('');
+  const [km, setKm] = useState('');
+  const [litros, setLitros] = useState('');
+  const [valor, setValor] = useState('');
+  const [combustivel, setCombustivel] = useState<FuelLog['fuelType']>('GASOLINA');
+  const [posto, setPosto] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [sucesso, setSucesso] = useState(false);
+
+  // Cada abertura começa em branco, já no veículo do próprio agente quando houver
+  useEffect(() => {
+    if (!isOpen) return;
+    const meu = vehicles.find((v) => v.assignedAgentId === currentUser.id) ?? vehicles[0];
+    setPlaca(meu?.plate ?? '');
+    setKm('');
+    setLitros('');
+    setValor('');
+    setCombustivel('GASOLINA');
+    setPosto('');
+    setErro('');
+    setEnviando(false);
+    setSucesso(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const currentVehicle = vehicles.find((v) => v.plate === selectedPlate) || vehicles[0];
+  const veiculo = vehicles.find((v) => v.plate === placa);
+  const kmAnterior = veiculo?.currentKm ?? 0;
+  const kmNum = num(km);
+  const lNum = num(litros);
+  const vNum = num(valor);
+  const rodados = kmNum - kmAnterior;
 
-  // Calculations
-  const kmDrivenSinceLast = Math.max(1, currentKm - (currentVehicle?.currentKm || 0));
-  const calculatedKmL = liters > 0 ? Number((kmDrivenSinceLast / liters).toFixed(1)) : 0;
-  const calculatedCostPerKm = kmDrivenSinceLast > 0 ? Number((totalCostR$ / kmDrivenSinceLast).toFixed(2)) : 0;
+  const kmOk = Number.isFinite(kmNum) && rodados > 0;
+  const calculavel = kmOk && Number.isFinite(lNum) && lNum > 0 && Number.isFinite(vNum) && vNum > 0;
+  const kmPorLitro = calculavel ? Number((rodados / lNum).toFixed(1)) : 0;
+  const custoPorKm = calculavel ? Number((vNum / rodados).toFixed(2)) : 0;
+  // Alerta quando o consumo fica mais de 30% pior que a média do próprio veículo
+  const consumoAlto = calculavel && !!veiculo && veiculo.averageKmL > 0 && kmPorLitro < veiculo.averageKmL * 0.7;
 
-  const isConsumptionAbnormal = calculatedKmL > 0 && calculatedKmL < 8.0 && currentVehicle?.model.includes('Fiorino');
+  const recentes = [...fuelLogs].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, 5);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErro('');
+    if (!veiculo) return setErro('Escolha o veículo.');
+    if (!kmOk) return setErro(`O odômetro precisa ser maior que o último registrado (${kmAnterior.toLocaleString('pt-BR')} km).`);
+    if (!(Number.isFinite(lNum) && lNum > 0)) return setErro('Informe os litros abastecidos.');
+    if (!(Number.isFinite(vNum) && vNum > 0)) return setErro('Informe o valor total pago.');
+    if (posto.trim().length < 2) return setErro('Informe o nome do posto.');
 
-    const newLog: FuelLog = {
-      id: `FUE-${Math.floor(800 + Math.random() * 200)}`,
-      vehiclePlate: selectedPlate,
-      vehicleModel: currentVehicle?.model || 'Fiat Fiorino',
-      agentId: 'AGT-001',
-      agentName: 'Carlos Silva',
+    const log: FuelLog = {
+      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `FUE-${Date.now()}`,
+      vehiclePlate: veiculo.plate,
+      vehicleModel: veiculo.model,
+      agentId: currentUser.id,
+      agentName: currentUser.name,
       timestamp: new Date().toISOString(),
-      currentKm,
-      liters,
-      totalCostR$,
-      fuelType,
-      gasStation,
-      calculatedKmL,
-      calculatedCostPerKm,
+      currentKm: kmNum,
+      liters: lNum,
+      totalCostR$: vNum,
+      fuelType: combustivel,
+      gasStation: posto.trim(),
+      calculatedKmL: kmPorLitro,
+      calculatedCostPerKm: custoPorKm,
     };
 
-    onAddFuelLog(newLog);
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      onClose();
-    }, 1800);
+    setEnviando(true);
+    try {
+      const ok = await onAddFuelLog(log);
+      if (!ok) throw new Error('falhou');
+      setSucesso(true);
+      setTimeout(onClose, 1800);
+    } catch {
+      setErro('Não foi possível registrar o abastecimento. Confira a conexão e tente de novo.');
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto max-h-[90vh]"
-      >
-        {/* Header */}
-        <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2.5 text-slate-900">
-            <div className="p-2 bg-emerald-100 rounded-xl text-emerald-700">
-              <Fuel className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-base tracking-tight">Gestão de Frota & Abastecimento</h3>
-              <p className="text-xs text-slate-500">Cálculo automático de consumo médio (km/L) e custo por km</p>
-            </div>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Frota e abastecimento" subtitle="Consumo médio (km/L) e custo por km calculados na hora" icon={<Fuel className="h-5 w-5" />}>
+      <div className="space-y-6">
+        {sucesso ? (
+          <div role="status" className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <Check className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <p className="text-base font-bold text-slate-900">Abastecimento registrado!</p>
+            <p className="text-xs text-slate-500">As métricas de consumo do veículo foram atualizadas.</p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content Body */}
-        <div className="p-5 flex-1 overflow-y-auto space-y-4">
-          {success ? (
-            <div className="p-6 bg-emerald-50 border border-emerald-300 rounded-xl text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto font-bold">
-                <Check className="w-7 h-7" />
-              </div>
-              <p className="text-base font-bold text-slate-900">Abastecimento Registrado com Sucesso!</p>
-              <p className="text-xs text-slate-500">Métricas de consumo do veículo atualizadas.</p>
+        ) : vehicles.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">Nenhum veículo cadastrado para registrar abastecimento.</p>
+        ) : (
+          <form onSubmit={salvar} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="hm-fl-veiculo" className={rotuloCls}>Veículo</label>
+              <select id="hm-fl-veiculo" value={placa} onChange={(e) => setPlaca(e.target.value)} className={campoCls}>
+                {vehicles.map((v) => (
+                  <option key={v.plate} value={v.plate}>{v.model} · placa {v.plate}</option>
+                ))}
+              </select>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              {/* Vehicle Selection */}
+
+            <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
               <div>
-                <label className="block text-slate-500 mb-1 font-semibold">Selecione o Veículo</label>
-                <select
-                  value={selectedPlate}
-                  onChange={(e) => setSelectedPlate(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-slate-900 font-bold focus:outline-none focus:border-emerald-500"
-                >
-                  {vehicles.map((v) => (
-                    <option key={v.plate} value={v.plate}>
-                      {v.model} - Placa: {v.plate} (KM Anterior: {v.currentKm})
-                    </option>
-                  ))}
+                <label htmlFor="hm-fl-km" className={rotuloCls}>Odômetro atual (km)</label>
+                <input id="hm-fl-km" type="text" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value)} placeholder={kmAnterior ? `Mais que ${kmAnterior.toLocaleString('pt-BR')}` : 'Ex: 49150'} className={`${campoCls} font-mono`} />
+                <p className="mt-1.5 text-xs text-slate-500">Último registro: {kmAnterior.toLocaleString('pt-BR')} km</p>
+              </div>
+              <div>
+                <label htmlFor="hm-fl-litros" className={rotuloCls}>Litros abastecidos</label>
+                <input id="hm-fl-litros" type="text" inputMode="decimal" value={litros} onChange={(e) => setLitros(e.target.value)} placeholder="Ex: 30,5" className={`${campoCls} font-mono`} />
+              </div>
+              <div>
+                <label htmlFor="hm-fl-valor" className={rotuloCls}>Valor total (R$)</label>
+                <input id="hm-fl-valor" type="text" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex: 180,00" className={`${campoCls} font-mono`} />
+              </div>
+              <div>
+                <label htmlFor="hm-fl-comb" className={rotuloCls}>Combustível</label>
+                <select id="hm-fl-comb" value={combustivel} onChange={(e) => setCombustivel(e.target.value as FuelLog['fuelType'])} className={campoCls}>
+                  <option value="GASOLINA">Gasolina</option>
+                  <option value="ETANOL">Etanol</option>
+                  <option value="DIESEL">Diesel</option>
                 </select>
               </div>
+            </div>
 
-              {/* Fueling Log Fields */}
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                <div>
-                  <label className="block text-slate-500 mb-1 font-medium">Odômetro Atual (KM)</label>
-                  <input
-                    type="number"
-                    value={currentKm}
-                    onChange={(e) => setCurrentKm(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 font-mono focus:outline-none focus:border-emerald-500"
-                    required
-                  />
+            <div>
+              <label htmlFor="hm-fl-posto" className={rotuloCls}>Posto ou local</label>
+              <input id="hm-fl-posto" type="text" value={posto} onChange={(e) => setPosto(e.target.value)} placeholder="Nome do posto" autoComplete="off" className={campoCls} />
+            </div>
+
+            <div className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4" aria-live="polite">
+              <p className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-700">
+                <Calculator className="h-4 w-4" aria-hidden="true" /> Eficiência desta recarga
+              </p>
+              <div className="grid grid-cols-2 gap-3 text-center">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Consumo médio</p>
+                  <p className="font-mono text-xl font-black tabular-nums text-slate-900">{calculavel ? `${dec(kmPorLitro)} km/L` : '—'}</p>
                 </div>
-
-                <div>
-                  <label className="block text-slate-500 mb-1 font-medium">Litros Abastecidos</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={liters}
-                    onChange={(e) => setLiters(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 font-mono focus:outline-none focus:border-emerald-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-500 mb-1 font-medium">Valor Total (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={totalCostR$}
-                    onChange={(e) => setTotalCostR$(Number(e.target.value))}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 font-mono focus:outline-none focus:border-emerald-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-500 mb-1 font-medium">Combustível</label>
-                  <select
-                    value={fuelType}
-                    onChange={(e) => setFuelType(e.target.value as any)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="GASOLINA">Gasolina</option>
-                    <option value="ETANOL">Etanol</option>
-                    <option value="DIESEL">Diesel</option>
-                  </select>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Custo por km</p>
+                  <p className="font-mono text-xl font-black tabular-nums text-emerald-700">{calculavel ? `${brl(custoPorKm)}/km` : '—'}</p>
                 </div>
               </div>
+              {!calculavel && <p className="text-xs text-slate-500">Preencha odômetro, litros e valor para ver o cálculo.</p>}
+              {consumoAlto && (
+                <p className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" aria-hidden="true" />
+                  Consumo bem acima do normal para este veículo ({dec(kmPorLitro)} km/L, a média dele é {dec(veiculo!.averageKmL)}). Vale checar calibragem e manutenção.
+                </p>
+              )}
+            </div>
 
-              <div>
-                <label className="block text-slate-500 mb-1 font-medium">Nome do Posto / Local</label>
-                <input
-                  type="text"
-                  value={gasStation}
-                  onChange={(e) => setGasStation(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-slate-900 focus:outline-none focus:border-emerald-500"
-                  required
-                />
-              </div>
+            {erro && (
+              <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {erro}
+              </p>
+            )}
 
-              {/* Automatic Calculation Banner */}
-              <div className="p-4 bg-slate-50 border border-emerald-300 rounded-xl space-y-2">
-                <div className="flex items-center gap-1.5 text-emerald-700 font-extrabold uppercase tracking-wider">
-                  <Calculator className="w-4 h-4" />
-                  <span>Cálculo de Eficiência Automático</span>
-                </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" onClick={onClose} className={btnSecundario}>Cancelar</button>
+              <button type="submit" disabled={enviando} className={btnPrimario}>
+                {enviando && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {enviando ? 'Salvando…' : 'Salvar abastecimento'}
+              </button>
+            </div>
+          </form>
+        )}
 
-                <div className="grid grid-cols-2 gap-2 pt-1 text-center">
-                  <div className="p-2 bg-white rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 block">CONSUMO MÉDIO</span>
-                    <span className="text-lg font-bold text-slate-900 font-mono">{calculatedKmL} km/L</span>
+        <section aria-labelledby="hm-fl-hist" className="space-y-2 border-t border-slate-200 pt-4">
+          <h4 id="hm-fl-hist" className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500">Últimos abastecimentos</h4>
+          {recentes.length === 0 ? (
+            <p className="text-sm text-slate-500">Nenhum abastecimento registrado ainda.</p>
+          ) : (
+            <ul className="space-y-2">
+              {recentes.map((log) => (
+                <li key={log.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">{log.vehiclePlate} · {log.gasStation}</p>
+                    <p className="text-xs text-slate-500">{dec(log.liters)} L · {brl(log.totalCostR$ || 0)} · {new Date(log.timestamp).toLocaleDateString('pt-BR')}</p>
                   </div>
-                  <div className="p-2 bg-white rounded-lg border border-slate-200">
-                    <span className="text-[10px] text-slate-500 block">CUSTO POR KM</span>
-                    <span className="text-lg font-bold text-emerald-700 font-mono">R$ {calculatedCostPerKm}/km</span>
+                  <div className="flex-shrink-0 text-right">
+                    <p className="font-mono text-sm font-bold tabular-nums text-emerald-700">{dec(log.calculatedKmL)} km/L</p>
+                    <p className="text-xs tabular-nums text-slate-500">{brl(log.calculatedCostPerKm)}/km</p>
                   </div>
-                </div>
-
-                {isConsumptionAbnormal && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-300 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                    <span>Atenção: Consumo elevado ({calculatedKmL} km/L). Verifique calibragem ou manutenção.</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl border border-slate-200 transition-all"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 rounded-xl shadow-md transition-all"
-                >
-                  Salvar Abastecimento
-                </button>
-              </div>
-            </form>
+                </li>
+              ))}
+            </ul>
           )}
-
-          {/* Previous Fuel Logs Table */}
-          <div className="pt-3 border-t border-slate-200 space-y-2">
-            <h4 className="font-extrabold text-slate-500 text-xs uppercase tracking-wider">
-              Histórico Recente de Abastecimentos:
-            </h4>
-            {fuelLogs.map((log) => (
-              <div
-                key={log.id}
-                className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs"
-              >
-                <div>
-                  <p className="font-bold text-slate-900">{log.vehiclePlate} - {log.gasStation}</p>
-                  <p className="text-[10px] text-slate-500">
-                    {log.liters}L • R$ {(log.totalCostR$ || 0).toFixed(2)} • {new Date(log.timestamp).toLocaleDateString('pt-BR')}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-emerald-700 font-mono">{log.calculatedKmL} km/L</p>
-                  <p className="text-[10px] text-slate-500">R$ {log.calculatedCostPerKm}/km</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </motion.div>
-    </div>
+        </section>
+      </div>
+    </ModalShell>
   );
 };

@@ -3,6 +3,10 @@
 /* ETAPA 2: para aplicar o visual Stone em todo o sistema, retire os sinais de comentario
    do comeco e do fim da linha logo abaixo. Para desfazer, recoloque os sinais. */
 @import "./design-system/theme-stone.css";
+/* Tema Noite (modo escuro): só vale com <html data-mode="noite">; não muda nada nos outros temas. */
+@import "./design-system/theme-noite.css";
+/* Tema Vidro (claro, cartões de vidro): só vale com <html data-mode="vidro">. */
+@import "./design-system/theme-vidro.css";
 
 @layer utilities {
   .glass {

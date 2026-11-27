@@ -1,0 +1,249 @@
+/* ===========================================================================
+   TEMA VIDRO (claro): vale com  <html data-theme="stone" data-mode="vidro">.
+   Camada por cima do Stone: fundo em degradê suave, cartões de vidro translúcido, navegação central
+   em pílula (visão ativa em preto), botões de ação em círculos, cartões em carvão só para destaque.
+   Acento: verde Stone (a marca do Hermes). Regras de cor geradas por tools/gerar-tema-vidro.py.
+   =========================================================================== */
+
+:root[data-theme="stone"][data-mode="vidro"] {
+  color-scheme: light;
+  --v-ink: #161A18;
+  --v-charcoal: #2B302D;
+  --v-glass: rgba(255,255,255,.64);
+  --v-glass-line: rgba(255,255,255,.82);
+  --v-shadow: 0 10px 34px rgba(34,46,40,.08);
+  --color-slate-50:#F3F5F3; --color-slate-100:#E7EBE8; --color-slate-200:#D5DBD7; --color-slate-300:#B4BBB7;
+  --color-slate-400:#566059; --color-slate-500:#4A524E; --color-slate-600:#3E4542; --color-slate-700:#2D3330;
+  --color-slate-800:#232826; --color-slate-900:#161A18; --color-slate-950:#0E1110;
+  --color-emerald-400:#00B300; --color-emerald-500:#00A800; --color-emerald-600:#161A18;
+  --color-emerald-700:#000; --color-emerald-800:#2B302D; --color-emerald-900:#1F2321; --color-emerald-950:#131614;
+}
+:root[data-theme="stone"][data-mode="vidro"] html, html { background:#D8DED7; }
+:root[data-theme="stone"][data-mode="vidro"] ::selection { background: rgba(0,168,0,.28); }
+
+/* ---------- Fundo: degradê suave de ponta a ponta (fixo, sem repintar ao rolar) ---------- */
+:root[data-theme="stone"][data-mode="vidro"] body { background: transparent; }
+:root[data-theme="stone"][data-mode="vidro"] body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background: linear-gradient(135deg, #C3CFC9 0%, #D7DED5 40%, #E9E3D7 78%, #EFE2D4 100%);
+}
+:root[data-theme="stone"][data-mode="vidro"] .min-h-screen.bg-slate-50, :root[data-theme="stone"][data-mode="vidro"] .min-h-screen.bg-slate-100 { background-color: transparent; }
+
+/* ---------- Superfícies de vidro ---------- */
+:root[data-theme="stone"][data-mode="vidro"] .bg-white { background-color: var(--v-glass); }
+:root[data-theme="stone"][data-mode="vidro"] .bg-white\\/90, :root[data-theme="stone"][data-mode="vidro"] .bg-white\\/95 { background-color: rgba(255,255,255,.78); }
+:root[data-theme="stone"][data-mode="vidro"] .bg-white[class*="border-slate-"] { border-color: var(--v-glass-line); }
+:root[data-theme="stone"][data-mode="vidro"] .shadow-sm { box-shadow: var(--v-shadow); }
+:root[data-theme="stone"][data-mode="vidro"] .shadow-md, :root[data-theme="stone"][data-mode="vidro"] .shadow-lg, :root[data-theme="stone"][data-mode="vidro"] .shadow-xl { box-shadow: 0 18px 44px rgba(34,46,40,.14); }
+@media (min-width: 768px) {
+  :root[data-theme="stone"][data-mode="vidro"] .bg-white.rounded-2xl, :root[data-theme="stone"][data-mode="vidro"] .bg-white.rounded-3xl, :root[data-theme="stone"][data-mode="vidro"] [data-st="card"] {
+    -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  }
+}
+:root[data-theme="stone"][data-mode="vidro"] [role="dialog"].bg-white { background-color: rgba(255,255,255,.93); }
+
+/* ---------- Tipografia: títulos em peso médio, mais apertados ---------- */
+:root[data-theme="stone"][data-mode="vidro"] h1, :root[data-theme="stone"][data-mode="vidro"] h2 { font-family: "Roobert", system-ui, sans-serif; font-weight: 500; letter-spacing: -0.035em; }
+:root[data-theme="stone"][data-mode="vidro"] .font-black, :root[data-theme="stone"][data-mode="vidro"] .font-extrabold { font-weight: 600; }
+
+/* ---------- Cabeçalho: marca à esquerda, visões no centro, ações em círculos à direita ---------- */
+:root[data-theme="stone"][data-mode="vidro"] [data-st="header"] { background: transparent; border: 0; }
+:root[data-theme="stone"][data-mode="vidro"] [data-st="header-inner"] {
+  background: var(--v-glass); border: 1px solid var(--v-glass-line); box-shadow: var(--v-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+}
+:root[data-theme="stone"][data-mode="vidro"] [data-st="header-inner"] button[class*="bg-emerald-600"] { background-color: var(--v-ink); color: #fff; }
+:root[data-theme="stone"][data-mode="vidro"] [data-st="header-views"] { background: rgba(255,255,255,.7); border-color: rgba(255,255,255,.9); }
+@media (min-width: 1280px) {
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="header-views"] { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="header-user-text"], :root[data-theme="stone"][data-mode="vidro"] [data-st="header-label"] { display:none; }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="header-iconbtn"] { width:44px; height:44px; padding:0; justify-content:center; background: rgba(255,255,255,.7); border-color: rgba(255,255,255,.9); }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="header-user"] { border-left: 0; padding-left: 0; }
+}
+
+/* ---------- Menu lateral da Performance (telas largas) ---------- */
+@media (min-width: 1024px) {
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] { background: var(--v-glass); border: 1px solid var(--v-glass-line); box-shadow: var(--v-shadow); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] button svg { color: #4A524E; }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] button:hover { background: rgba(22,26,24,.06); }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] button[data-active="true"], :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] button[data-active="true"]:hover { background: var(--v-ink); }
+  :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] button[data-active="true"] svg { color: #fff; }
+}
+:root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] { background-color: var(--v-glass); }
+
+/* ---------- Cartões, destaque em carvão ---------- */
+:root[data-theme="stone"][data-mode="vidro"] [data-st="card"] { background-color: var(--v-glass); border: 1px solid var(--v-glass-line); box-shadow: var(--v-shadow); }
+:root[data-theme="stone"][data-mode="vidro"] [data-st="card"]:not(.border-emerald-200) { border-color: var(--v-glass-line); }
+:root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] { background: var(--v-charcoal); border: 0; box-shadow: 0 18px 44px rgba(34,46,40,.22); }
+:root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] button.bg-emerald-500 { background-color: #00B300; color: #0E1110; }
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900 { background-color: var(--v-charcoal); }
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800 { box-shadow: 0 18px 44px rgba(34,46,40,.2); }
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-500.text-white, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-400.text-white { color: #0E1110; }
+/* Medalhas douradas: número escuro */
+:root[data-theme="stone"][data-mode="vidro"] .bg-amber-300.text-white, :root[data-theme="stone"][data-mode="vidro"] .bg-amber-400.text-white, :root[data-theme="stone"][data-mode="vidro"] .bg-amber-500.text-white { color: #3B2600; }
+/* Etiquetas coloridas pelas cores do gráfico (fundo definido na hora): texto escuro */
+:root[data-theme="stone"][data-mode="vidro"] [class*="text-white"][style*="background"] { color: #0E1110; }
+/* Dentro de botões e abas pretos: selos e textos verdes ficam claros */
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600 [class*="bg-emerald-50"], :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600 [class*="bg-emerald-100"], :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600 [class*="bg-emerald-200"] { background-color: rgba(255,255,255,.18); }
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600 [class*="text-emerald-"] { color: #C5ECCB; }
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600 svg { color: inherit; }
+
+/* ---------- Painéis escuros (carvão): textos de apoio ficam claros ---------- */
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800 .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-900 .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-950 .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800 .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900 .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-9"] .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-8"] .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] [class*="from-emerald-9"] .text-slate-200, :root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] .text-slate-200 { color: #DDE2DF; }
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800 .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-900 .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-950 .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800 .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900 .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-9"] .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-8"] .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] [class*="from-emerald-9"] .text-slate-300, :root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] .text-slate-300 { color: #C3CCC6; }
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800 .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-900 .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-950 .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800 .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900 .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-9"] .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-8"] .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] [class*="from-emerald-9"] .text-slate-400, :root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] .text-slate-400 { color: #A9B4AD; }
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800 .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-900 .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] .bg-slate-950 .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800 .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900 .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-9"] .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] [class*="from-slate-8"] .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] [class*="from-emerald-9"] .text-slate-500, :root[data-theme="stone"][data-mode="vidro"] [data-st="hero"] .text-slate-500 { color: #97A39C; }
+
+/* ---------- Campos ---------- */
+:root[data-theme="stone"][data-mode="vidro"] input, :root[data-theme="stone"][data-mode="vidro"] select, :root[data-theme="stone"][data-mode="vidro"] textarea { color-scheme: light; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="stone"][data-mode="vidro"] .bg-white, :root[data-theme="stone"][data-mode="vidro"] [data-st="card"], :root[data-theme="stone"][data-mode="vidro"] [data-st="header-inner"], :root[data-theme="stone"][data-mode="vidro"] [data-st="perf-nav"] { background-color: #fff; -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+
+/* ===========================================================================
+   REGRAS DE COR GERADAS (143): slate e emerald, texto/fundo/borda/anel/degradê
+   =========================================================================== */
+:root[data-theme="stone"][data-mode="vidro"] .accent-emerald-600{accent-color:#0A6E25}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-50{background-color:rgba(0,168,0,.07)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-50\/40{background-color:rgba(0,168,0,0.028)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-50\/60{background-color:rgba(0,168,0,0.042)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-50\/80{background-color:rgba(0,168,0,0.056)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-50:hover{background-color:rgba(0,168,0,.07)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-50\/50:hover{background-color:rgba(0,168,0,0.035)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-100{background-color:rgba(0,168,0,.13)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-100:hover{background-color:rgba(0,168,0,.13)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-200{background-color:rgba(0,168,0,.2)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-200:hover{background-color:rgba(0,168,0,.2)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-400:hover{background-color:#00B300}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-500{background-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-500\/20{background-color:rgba(0,168,0,0.2)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-500:hover{background-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-600{background-color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-600:hover{background-color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-700{background-color:#000000}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-700:hover{background-color:#000000}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-800{background-color:#2B302D}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-800:hover{background-color:#2B302D}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900{background-color:#1F2321}
+:root[data-theme="stone"][data-mode="vidro"] .bg-emerald-900\/80{background-color:rgba(31,35,33,0.8)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-emerald-900:hover{background-color:#1F2321}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-50{background-color:rgba(255,255,255,.5)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-50\/50{background-color:rgba(255,255,255,0.25)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-50\/60{background-color:rgba(255,255,255,0.3)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-50\/70{background-color:rgba(255,255,255,0.35)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-50:hover{background-color:rgba(255,255,255,.5)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-50\/60:hover{background-color:rgba(255,255,255,0.3)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-50\/70:hover{background-color:rgba(255,255,255,0.35)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-50\/80:hover{background-color:rgba(255,255,255,0.4)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-100{background-color:rgba(22,26,24,.045)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-100\/70{background-color:rgba(22,26,24,0.0315)}
+:root[data-theme="stone"][data-mode="vidro"] .disabled\:bg-slate-100:disabled{background-color:rgba(22,26,24,.045)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-100:hover{background-color:rgba(22,26,24,.045)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-200{background-color:rgba(22,26,24,.08)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-200\/70{background-color:rgba(22,26,24,0.056)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-200:hover{background-color:rgba(22,26,24,.08)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-300{background-color:rgba(22,26,24,.13)}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-400{background-color:#A9B1AD}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-600{background-color:#4A524E}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800{background-color:#2B302D}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-800\/90{background-color:rgba(43,48,45,0.9)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-800:hover{background-color:#2B302D}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-900{background-color:#1E2220}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-900\/60{background-color:rgba(30,34,32,0.6)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:bg-slate-900:hover{background-color:#1E2220}
+:root[data-theme="stone"][data-mode="vidro"] .bg-slate-950{background-color:#121514}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-100{border-color:rgba(0,168,0,.18)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-200{border-color:rgba(0,168,0,.3)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-200\/60{border-color:rgba(0,168,0,0.18)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:border-emerald-200:hover{border-color:rgba(0,168,0,.3)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-300{border-color:rgba(0,168,0,.45)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:border-emerald-300:hover{border-color:rgba(0,168,0,.45)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-400{border-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-400\/60{border-color:rgba(0,168,0,0.6)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:border-emerald-400:hover{border-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-500\/30{border-color:rgba(0,168,0,0.3)}
+:root[data-theme="stone"][data-mode="vidro"] .focus\:border-emerald-500:focus{border-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-600{border-color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-600\/60{border-color:rgba(22,26,24,0.6)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-700\/60{border-color:rgba(0,0,0,0.6)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-800\/40{border-color:rgba(0,0,0,0.4)}
+:root[data-theme="stone"][data-mode="vidro"] .border-emerald-800\/60{border-color:rgba(0,0,0,0.6)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-50{border-color:rgba(22,26,24,.04)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-100{border-color:rgba(22,26,24,.06)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-200{border-color:rgba(22,26,24,.09)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-300{border-color:rgba(22,26,24,.14)}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:border-slate-300:hover{border-color:rgba(22,26,24,.14)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-600{border-color:rgba(22,26,24,.4)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-700{border-color:rgba(22,26,24,.5)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-800{border-color:rgba(22,26,24,.5)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-800\/80{border-color:rgba(22,26,24,0.4)}
+:root[data-theme="stone"][data-mode="vidro"] .border-slate-900{border-color:rgba(22,26,24,.5)}
+:root[data-theme="stone"][data-mode="vidro"] .divide-slate-100 > :not(:last-child){border-color:rgba(22,26,24,.06)}
+:root[data-theme="stone"][data-mode="vidro"] .from-emerald-50\/60{--tw-gradient-from:rgba(0,168,0,0.042)}
+:root[data-theme="stone"][data-mode="vidro"] .from-emerald-500\/10{--tw-gradient-from:rgba(0,168,0,0.1)}
+:root[data-theme="stone"][data-mode="vidro"] .from-emerald-950{--tw-gradient-from:#131614}
+:root[data-theme="stone"][data-mode="vidro"] .from-slate-900{--tw-gradient-from:#1E2220}
+:root[data-theme="stone"][data-mode="vidro"] .placeholder-slate-400::placeholder{color:#566059}
+:root[data-theme="stone"][data-mode="vidro"] .focus\:ring-emerald-400:focus{--tw-ring-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .ring-emerald-500{--tw-ring-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .ring-emerald-500\/20{--tw-ring-color:rgba(0,168,0,0.2)}
+:root[data-theme="stone"][data-mode="vidro"] .ring-emerald-500\/30{--tw-ring-color:rgba(0,168,0,0.3)}
+:root[data-theme="stone"][data-mode="vidro"] .ring-emerald-500\/40{--tw-ring-color:rgba(0,168,0,0.4)}
+:root[data-theme="stone"][data-mode="vidro"] .focus-visible\:ring-emerald-500:focus-visible{--tw-ring-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .focus\:ring-emerald-500:focus{--tw-ring-color:#00A800}
+:root[data-theme="stone"][data-mode="vidro"] .focus\:ring-emerald-500\/20:focus{--tw-ring-color:rgba(0,168,0,0.2)}
+:root[data-theme="stone"][data-mode="vidro"] .focus\:ring-emerald-500\/25:focus{--tw-ring-color:rgba(0,168,0,0.25)}
+:root[data-theme="stone"][data-mode="vidro"] .ring-emerald-600{--tw-ring-color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .stroke-emerald-500{stroke:#0B7D29}
+:root[data-theme="stone"][data-mode="vidro"] .stroke-slate-100{stroke:#F2F4F3}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-300{color:#8A5200}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-400{color:#8A5200}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-500{color:#A35F00}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-600{color:#965600}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-700{color:#7A4700}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-800{color:#653A00}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-900{color:#4D2C00}
+:root[data-theme="stone"][data-mode="vidro"] .text-amber-950{color:#4D2C00}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-100\/80{color:rgba(226,247,229,0.8)}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-200{color:#C5ECCB}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-300{color:#8EDB9B}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-400{color:#3DBE5C}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-500{color:#0B7D29}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-600{color:#0A6E25}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-emerald-600:hover{color:#0A6E25}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-700{color:#0A6122}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-emerald-700:hover{color:#0A6122}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-800{color:#0A531E}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-emerald-800:hover{color:#0A531E}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-900{color:#08431A}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-emerald-900:hover{color:#08431A}
+:root[data-theme="stone"][data-mode="vidro"] .text-emerald-950{color:#063514}
+:root[data-theme="stone"][data-mode="vidro"] .text-red-200{color:#C23030}
+:root[data-theme="stone"][data-mode="vidro"] .text-red-500{color:#CC2E2E}
+:root[data-theme="stone"][data-mode="vidro"] .text-red-600{color:#BF2B2B}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-red-600:hover{color:#BF2B2B}
+:root[data-theme="stone"][data-mode="vidro"] .text-red-700{color:#A82020}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-red-700:hover{color:#A82020}
+:root[data-theme="stone"][data-mode="vidro"] .text-red-800{color:#8C1A1A}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-red-800:hover{color:#8C1A1A}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-200{color:#DDE2DF}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-300{color:#6B7470}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-400{color:#566059}
+:root[data-theme="stone"][data-mode="vidro"] .disabled\:hover\:text-slate-400:disabled:hover{color:#566059}
+:root[data-theme="stone"][data-mode="vidro"] .placeholder\:text-slate-400::placeholder{color:#566059}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-500{color:#4A524E}
+:root[data-theme="stone"][data-mode="vidro"] .disabled\:text-slate-500:disabled{color:#4A524E}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-600{color:#3E4542}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-700{color:#2D3330}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-slate-700:hover{color:#2D3330}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-800{color:#202523}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-slate-800:hover{color:#202523}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-900{color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-slate-900:hover{color:#161A18}
+:root[data-theme="stone"][data-mode="vidro"] .text-slate-950{color:#0E1110}
+:root[data-theme="stone"][data-mode="vidro"] .hover\:text-slate-950:hover{color:#0E1110}
+:root[data-theme="stone"][data-mode="vidro"] .to-emerald-500\/5{--tw-gradient-to:rgba(0,168,0,0.05)}
+:root[data-theme="stone"][data-mode="vidro"] .to-emerald-950{--tw-gradient-to:#131614}
+:root[data-theme="stone"][data-mode="vidro"] .to-slate-900{--tw-gradient-to:#1E2220}
+:root[data-theme="stone"][data-mode="vidro"] .via-slate-900{--tw-gradient-via:#1E2220}

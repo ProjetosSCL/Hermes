@@ -426,13 +426,17 @@ export const HermesPerformanceModule: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Module Internal Sub-Header Navigation Tabs */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-lg overflow-x-auto">
-        <div className="flex items-center gap-1 min-w-max">
-          <div className="px-3 py-2 text-emerald-400 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 border-r border-slate-800 pr-4 mr-1">
-            <Zap className="w-4 h-4 text-emerald-400" />
-            HERMES PERFORMANCE
+    <div data-st="perf-shell" className="space-y-6">
+      {/* Navegação do módulo: barra horizontal no celular; menu lateral só de ícones no tema Stone (telas largas) */}
+      <nav
+        data-st="perf-nav"
+        aria-label="Páginas do HERMES Performance"
+        className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
+      >
+        <div className="flex min-w-max items-center gap-1">
+          <div className="mr-1 flex items-center gap-1.5 border-r border-slate-200 py-2 pl-3 pr-4 text-[11px] font-black uppercase tracking-wider text-emerald-700">
+            <Zap className="h-4 w-4" aria-hidden="true" />
+            HERMES Performance
           </div>
 
           {subPages.map((page) => {
@@ -442,19 +446,24 @@ export const HermesPerformanceModule: React.FC = () => {
             return (
               <button
                 key={page.id}
+                type="button"
                 onClick={() => setActivePage(page.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                data-active={isActive}
+                title={page.label}
+                aria-label={page.label}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                   isActive
-                    ? "bg-emerald-500 text-slate-950 font-black shadow-md scale-[1.02]"
-                    : "text-slate-300 hover:text-white hover:bg-slate-800"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? "text-slate-950" : "text-emerald-400"}`} />
+                <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-emerald-700"}`} aria-hidden="true" />
                 <span>{page.label}</span>
                 {page.badge && (
                   <span
-                    className={`text-[9px] px-1.5 py-0.2 rounded font-black uppercase ${
-                      isActive ? "bg-slate-950 text-emerald-400" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                    className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                      isActive ? "bg-white/20 text-white" : "border border-emerald-200 bg-emerald-50 text-emerald-800"
                     }`}
                   >
                     {page.badge}
@@ -464,7 +473,7 @@ export const HermesPerformanceModule: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </nav>
 
       {/* Render Active Sub-Page */}
       <AnimatePresence mode="wait">
